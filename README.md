@@ -1,4 +1,4 @@
-# Cryptolytics: learn crypto from zero
+# Meszaros: learn crypto from zero
 
 A static, beginner-first crypto learning and analysis site. No backend, no build step, no CDN.
 Everything runs in the browser and talks directly to three public APIs:

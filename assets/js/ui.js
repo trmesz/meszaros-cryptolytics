@@ -114,7 +114,7 @@ async function route() {
     else a.removeAttribute('aria-current');
   });
   const title = sec.querySelector('h1')?.textContent || '';
-  document.title = title + ' · Cryptolytics';
+  document.title = title + ' · Meszaros';
   current = id;
   if (!p.inited) {
     p.inited = true;
