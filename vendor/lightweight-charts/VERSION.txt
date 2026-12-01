@@ -1,0 +1,1 @@
+﻿Version 5.3.0 of lightweight-charts (npm), copied from dist/. Apache-2.0, (c) TradingView, Inc. https://www.tradingview.com/

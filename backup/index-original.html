@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cryptolytics AI</title>
+<style>
+:root{--bg:#06050a;--p:#100d19;--p2:#161224;--b:#271f3b;--t:#ece9f5;--m:#a99fc2;--v:#8b5cf6;--v2:#b69cff;--g:#34d399;--r:#f87171;--w:#fbbf24;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+:focus-visible{outline:2px solid var(--v2);outline-offset:2px}
+header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--b);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:.02em}
+nav{display:flex;gap:4px;overflow-x:auto;margin-left:auto;max-width:100%}
+nav button{background:none;border:0;color:var(--m);padding:10px 14px;border-radius:8px;font:inherit;cursor:pointer;min-height:44px;white-space:nowrap}
+nav button[aria-selected=true]{background:var(--p2);color:var(--t);box-shadow:inset 0 -2px var(--v)}
+main{max-width:1100px;margin:0 auto;padding:18px}
+.card{background:var(--p);border:1px solid var(--b);border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 4px}h3{font-size:15px;margin:0 0 8px}
+.sub,.note{color:var(--m);font-size:13px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.stat b{display:block;font-size:22px}
+.up{color:var(--g)}.down{color:var(--r)}.warn{color:var(--w)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--b);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--m);font-weight:500;font-size:13px}
+label{display:block;font-size:13px;color:var(--m);margin-bottom:4px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:10px;font:inherit;min-height:44px}
+.row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.btn{background:var(--v);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
+.btn.alt{background:var(--p2);border:1px solid var(--b);color:var(--t)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.verdict{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-left:4px solid var(--v);padding-left:14px}
+.verdict .big{font-size:34px;font-weight:800;line-height:1}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{border:1px solid var(--b);background:var(--p2);border-radius:999px;padding:4px 12px;font-size:13px}
+canvas{width:100%;height:260px;display:block;border-radius:8px;background:var(--bg)}
+ul.c{list-style:none;padding:0;margin:0}ul.c li{padding:5px 0;border-bottom:1px solid var(--b)}
+#status{padding:10px 14px;border-radius:8px;background:var(--p2);border:1px solid var(--b);margin-bottom:16px;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:600px){main{padding:12px}.verdict .big{font-size:28px}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}.card:hover{border-color:#3b2f5c}}
+</style></head>
+<body>
+<header>
+<div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2l9 5v12l-9 5-9-5V7z" fill="none" stroke="#8b5cf6" stroke-width="2"/><path d="M8 15l3-4 3 3 4-6" fill="none" stroke="#b69cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Cryptolytics AI</div>
+<nav role="tablist" aria-label="Sections">
+<button role="tab" aria-selected="true" data-t="market">Market</button>
+<button role="tab" aria-selected="false" data-t="analyze">Analysis</button>
+<button role="tab" aria-selected="false" data-t="risk">Risk</button>
+<button role="tab" aria-selected="false" data-t="paper">Paper trading</button>
+</nav></header>
+<main>
+<div id="status" role="status" aria-live="polite">Loading market data…</div>
+
+<section id="market" role="tabpanel">
+<div class="grid" id="stats"></div><br>
+<div class="card"><h2>Top coins</h2><p class="sub" id="tkSrc">Source: Binance public market data (24h).</p>
+<div class="tw" role="region" aria-label="Top coins table" tabindex="0"><table><thead><tr><th>Coin</th><th>Price (USDT)</th><th>24h</th><th>Volume (USDT)</th></tr></thead><tbody id="tk"></tbody></table></div></div>
+</section>
+
+<section id="analyze" role="tabpanel" hidden>
+<div class="card"><h2>Technical analysis engine</h2>
+<p class="sub">Every number is calculated from real closed candles. Nothing here is predicted by a language model.</p>
+<div class="row"><div><label for="aSym">Coin</label><select id="aSym"></select></div>
+<div><label for="aTf">Timeframe</label><select id="aTf"><option>15m</option><option selected>1h</option><option>4h</option><option>1d</option><option>1w</option></select></div>
+<div style="align-self:end"><button class="btn" id="aGo">Analyze</button></div></div>
+<div id="aOut"><p class="note">Pick a coin and press Analyze.</p></div></div>
+</section>
+
+<section id="risk" role="tabpanel" hidden>
+<div class="card"><h2>Risk calculator</h2><p class="sub">Decide how much you can lose before you decide how much to buy. Spot trading, no leverage.</p>
+<div class="row">
+<div><label for="rBal">Account balance</label><input id="rBal" type="number" min="0" step="any" value="1000"></div>
+<div><label for="rPct">Risk per trade (%)</label><input id="rPct" type="number" min="0" step="any" value="1"></div>
+<div><label for="rEn">Entry price</label><input id="rEn" type="number" min="0" step="any"></div>
+<div><label for="rSl">Stop-loss price</label><input id="rSl" type="number" min="0" step="any"></div>
+<div><label for="rTp">Take-profit price</label><input id="rTp" type="number" min="0" step="any"></div>
+<div><label for="rFee">Fee per side (%)</label><input id="rFee" type="number" min="0" step="any" value="0.1"></div></div>
+<div id="rOut" class="grid" aria-live="polite"><p class="note">Enter an entry and a stop-loss price.</p></div></div>
+</section>
+
+<section id="paper" role="tabpanel" hidden>
+<div class="card"><h2>Paper trading</h2><p class="sub">Virtual money at live Binance prices, with a 0.1% fee per side. Stored in this browser only. Stop-loss and take-profit are checked while this page is open.</p>
+<div class="grid" id="pStats"></div></div>
+<div class="card"><h3>Open a virtual position (long, spot)</h3>
+<div class="row">
+<div><label for="pSym">Coin</label><select id="pSym"></select></div>
+<div><label for="pAmt">Amount (USDT)</label><input id="pAmt" type="number" min="1" step="any" value="500"></div>
+<div><label for="pSl">Stop-loss price</label><input id="pSl" type="number" min="0" step="any"></div>
+<div><label for="pTp">Take-profit price</label><input id="pTp" type="number" min="0" step="any"></div></div>
+<label for="pNote">Journal: why this trade?</label><textarea id="pNote" rows="2"></textarea><br><br>
+<button class="btn" id="pBuy">Buy at market</button> <button class="btn alt" id="pReset">Reset account</button><p class="note" id="pMsg" role="status"></p></div>
+<div class="card"><h3>Open positions</h3><div class="tw" role="region" aria-label="Open positions" tabindex="0"><table><thead><tr><th>Coin</th><th>Qty</th><th>Entry</th><th>Now</th><th>P/L</th><th>Stop / Target</th><th></th></tr></thead><tbody id="pOpen"></tbody></table></div></div>
+<div class="card"><h3>Trade history and journal</h3><div class="tw" role="region" aria-label="Trade history" tabindex="0"><table><thead><tr><th>Coin</th><th>Entry</th><th>Exit</th><th>P/L</th><th>Closed by</th><th>Journal</th></tr></thead><tbody id="pHist"></tbody></table></div></div>
+</section>
+
+<p class="note">Analytical scenarios, not financial advice or guarantees. Crypto is volatile and you can lose everything you invest. Past performance does not predict future results.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s),B='https://data-api.binance.vision/api/v3',COINS=['BTC','ETH','SOL','BNB','XRP','ADA','DOGE','AVAX','LINK','DOT'];
+const f=(n,d=2)=>n==null||isNaN(n)?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:Math.abs(n)<1?6:d});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cls=n=>n>=0?'up':'down',sg=n=>(n>=0?'+':'')+f(n);
+const time=()=>new Date().toLocaleTimeString();
+async function j(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+let tick={};
+
+/* tabs */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+ document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==b.dataset.t)});
+COINS.forEach(c=>{$('#aSym').add(new Option(c,c));$('#pSym').add(new Option(c,c))});
+
+/* market */
+async function loadMarket(){
+ let ok=true;
+ try{
+  const d=await j(B+'/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(COINS.map(c=>c+'USDT'))));
+  d.forEach(x=>tick[x.symbol.slice(0,-4)]={p:+x.lastPrice,c:+x.priceChangePercent,v:+x.quoteVolume});
+  $('#tk').innerHTML=COINS.filter(c=>tick[c]).map(c=>`<tr><td>${c}</td><td>${f(tick[c].p)}</td><td class="${cls(tick[c].c)}">${sg(tick[c].c)}%</td><td>${f(tick[c].v,0)}</td></tr>`).join('');
+  $('#tkSrc').textContent='Source: Binance public market data (24h). Updated '+time()+'.';
+ }catch(e){ok=false;$('#tk').innerHTML='<tr><td colspan="4">Price data is unavailable. Check your connection, or whether Binance is reachable from your region.</td></tr>'}
+ const stats=[];
+ try{const g=(await j('https://api.coingecko.com/api/v3/global')).data;
+  stats.push(['Total market cap','$'+f(g.total_market_cap.usd/1e9,0)+'B','CoinGecko',g.market_cap_change_percentage_24h_usd],['24h volume','$'+f(g.total_volume.usd/1e9,0)+'B','CoinGecko'],['BTC dominance',f(g.market_cap_percentage.btc,1)+'%','CoinGecko'])}catch(e){stats.push(['Market cap, volume, dominance','Unavailable','CoinGecko did not respond (rate limit or network)'])}
+ try{const g=(await j('https://api.alternative.me/fng/?limit=1')).data[0];stats.push(['Fear & Greed',g.value+' · '+g.value_classification,'alternative.me'])}catch(e){stats.push(['Fear & Greed','Unavailable','alternative.me did not respond'])}
+ $('#stats').innerHTML=stats.map(s=>`<div class="card stat" style="margin:0"><span class="sub">${s[0]}</span><b>${s[1]}${s[3]!=null?` <small class="${cls(s[3])}">${sg(s[3])}%</small>`:''}</b><span class="note">${s[2]} · ${time()}</span></div>`).join('');
+ $('#status').textContent=ok?'Live data connected. Auto-refresh every 30 seconds.':'Live prices are not reachable. Analysis and paper trading are disabled until they are.';
+ $('#aGo').disabled=$('#pBuy').disabled=!ok;
+ checkPaper();renderPaper();
+}
+
+/* indicators */
+const ema=(a,n)=>{const k=2/(n+1);let e=a[0];return a.map((v,i)=>i?e=v*k+e*(1-k):e)};
+function rsi(c,n=14){let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];d>0?g+=d:l-=d}g/=n;l/=n;
+ for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n}return l==0?100:100-100/(1+g/l)}
+function atr(k,n=14){const tr=k.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-k[i-1].c),Math.abs(x.l-k[i-1].c)):x.h-x.l);
+ let a=tr.slice(1,n+1).reduce((s,v)=>s+v)/n;for(let i=n+1;i<tr.length;i++)a=(a*(n-1)+tr[i])/n;return a}
+async function analyze(sym,tf){
+ const raw=await j(`${B}/klines?symbol=${sym}USDT&interval=${tf}&limit=300`);
+ const k=raw.slice(0,-1).map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4]})); /* drop the unfinished candle: no partial-bar data */
+ const c=k.map(x=>x.c),n=c.length,last=c[n-1];
+ const e20=ema(c,20),e50=ema(c,50),e200=n>=200?ema(c,200):null;
+ const m=ema(c,12).map((v,i)=>v-ema(c,26)[i]),sig=ema(m,9),hist=m.map((v,i)=>v-sig[i]);
+ const w=c.slice(-20),mean=w.reduce((s,v)=>s+v)/20,sd=Math.sqrt(w.reduce((s,v)=>s+(v-mean)**2,0)/20);
+ const pb=(last-(mean-2*sd))/(4*sd||1),R=rsi(c),A=atr(k);
+ const checks=[
+  [last>e50[n-1],'Price above the 50-period EMA','Price below the 50-period EMA'],
+  [e20[n-1]>e50[n-1],'20 EMA above 50 EMA (short-term uptrend)','20 EMA below 50 EMA (short-term downtrend)']];
+ if(e200)checks.push([last>e200[n-1],'Price above the 200-period EMA','Price below the 200-period EMA']);
+ checks.push([hist[n-1]>0,'MACD histogram positive','MACD histogram negative'],
+  [R<70&&R>=45||R<30,`RSI ${f(R,0)}: supportive (not overbought)`,`RSI ${f(R,0)}: ${R>=70?'overbought':'weak momentum'}`],
+  [pb<0.85,'Price not stretched at the upper Bollinger Band','Price stretched at the upper Bollinger Band']);
+ const score=checks.filter(x=>x[0]).length,tot=checks.length,ratio=score/tot;
+ const dir=ratio>=0.8?1:ratio<=0.2?-1:0;
+ return{sym,tf,k,e20,e50,last,R,A,atrPct:A/last*100,hist:hist[n-1],pb,checks,score,tot,dir,ts:k[n-1].t}
+}
+function chart(r){
+ const cv=$('#cv'),d=devicePixelRatio||1,W=cv.clientWidth,H=260;cv.width=W*d;cv.height=H*d;const x=cv.getContext('2d');x.scale(d,d);
+ const N=Math.min(80,r.k.length),k=r.k.slice(-N),a=r.e20.slice(-N),b=r.e50.slice(-N);
+ const hi=Math.max(...k.map(q=>q.h)),lo=Math.min(...k.map(q=>q.l)),y=v=>8+(hi-v)/(hi-lo||1)*(H-16),s=W/N;
+ k.forEach((q,i)=>{const cx=i*s+s/2;x.strokeStyle=x.fillStyle=q.c>=q.o?'#34d399':'#f87171';x.beginPath();x.moveTo(cx,y(q.h));x.lineTo(cx,y(q.l));x.stroke();
+  x.fillRect(cx-s*.35,Math.min(y(q.o),y(q.c)),s*.7,Math.max(1,Math.abs(y(q.o)-y(q.c))))});
+ [[a,'#8b5cf6',[]],[b,'#e9e6f5',[4,4]]].forEach(([l,col,dash])=>{x.beginPath();x.setLineDash(dash);x.strokeStyle=col;l.forEach((v,i)=>i?x.lineTo(i*s+s/2,y(v)):x.moveTo(s/2,y(v)));x.stroke()});
+ x.setLineDash([])}
+function levels(r){
+ if(!r.dir)return'<p><b>No trade is a valid position.</b> Indicators disagree, so there is no setup worth risking money on.</p>';
+ const R=1.5*r.A,d=r.dir,L=r.last;return`<p class="sub">${d>0?'Bullish':'Bearish'} scenario levels, based on 1.5 × ATR (volatility) for the stop:</p>
+ <div class="grid"><div class="stat"><span class="sub">Entry (last close)</span><b>${f(L)}</b></div><div class="stat"><span class="sub">Stop-loss</span><b class="down">${f(L-d*R)}</b></div>
+ <div class="stat"><span class="sub">Target 1 (1.5R)</span><b class="up">${f(L+d*1.5*R)}</b></div><div class="stat"><span class="sub">Target 2 (3R)</span><b class="up">${f(L+d*3*R)}</b></div></div>
+ <p class="note">${d>0?'The idea fails if price closes below the stop.':'For spot traders a bearish read means avoid new buys or consider reducing; shorting is not supported here.'}</p>`}
+async function runAnalysis(){
+ const sym=$('#aSym').value,tf=$('#aTf').value,o=$('#aOut');o.innerHTML='<p class="note">Calculating…</p>';
+ try{
+  const tfs=['15m','1h','4h','1d','1w'],all=await Promise.all(tfs.map(t=>analyze(sym,t))),r=all.find(x=>x.tf===tf);
+  const lab=r.dir>0?'BUY scenario':r.dir<0?'SELL scenario':'WAIT';
+  o.innerHTML=`<div class="verdict"><div class="big ${r.dir>0?'up':r.dir<0?'down':''}">${lab}</div><div><b>${r.score} of ${r.tot} indicator checks bullish</b><br><span class="note">This is how many rules agree. It is not a probability of profit.</span></div></div>
+  <div class="chips">${all.map(x=>`<span class="chip">${x.tf}: ${x.dir>0?'bullish':x.dir<0?'bearish':'mixed'} (${x.score}/${x.tot})</span>`).join('')}</div>
+  <canvas id="cv" role="img" aria-label="Candlestick chart of the last 80 ${tf} candles for ${sym} with 20 and 50 EMA, last close ${f(r.last)}"></canvas>
+  <p class="note">Purple line: 20 EMA. Dashed line: 50 EMA. Closed candles only.</p>
+  <div class="grid"><div class="card stat"><span class="sub">RSI (14)</span><b>${f(r.R,1)}</b></div><div class="card stat"><span class="sub">ATR (14)</span><b>${f(r.atrPct,2)}%</b></div><div class="card stat"><span class="sub">MACD histogram</span><b class="${cls(r.hist)}">${r.hist>=0?'Positive':'Negative'}</b></div><div class="card stat"><span class="sub">Bollinger %B</span><b>${f(r.pb,2)}</b></div></div>
+  ${r.atrPct>(tf==='15m'?1.2:tf==='1h'?2.5:tf==='4h'?4:tf==='1d'?7:15)?'<p class="warn">Volatility is high for this timeframe. Use a smaller position.</p>':''}
+  <h3>Why</h3><ul class="c">${r.checks.map(c=>`<li><span class="${c[0]?'up':'down'}">${c[0]?'✓ Bullish':'✗ Bearish'}</span> · ${c[0]?c[1]:c[2]}</li>`).join('')}</ul><br>${levels(r)}
+  <p class="note">Data: Binance public candles, last candle ${new Date(r.ts).toLocaleString()}. Rules and thresholds are fixed and visible in this file's source.</p>`;
+  chart(r);
+ }catch(e){o.innerHTML='<p class="down">Could not load candles for this coin. Try again in a minute.</p>'}
+}
+$('#aGo').onclick=runAnalysis;
+
+/* risk */
+function calc(){
+ const v=id=>parseFloat($(id).value),bal=v('#rBal'),pct=v('#rPct'),en=v('#rEn'),sl=v('#rSl'),tp=v('#rTp'),fee=(v('#rFee')||0)/100;
+ if(!(bal>0&&pct>0&&en>0&&sl>0&&sl<en)){$('#rOut').innerHTML='<p class="note">Enter a balance, risk %, an entry price and a stop-loss below the entry.</p>';return}
+ const risk=bal*pct/100,perUnit=(en-sl)+fee*(en+sl),qty=risk/perUnit,cost=qty*en,W=[];
+ const out=[['Position size',f(qty,6)+' units'],['Position cost','$'+f(cost)],['Maximum loss (incl. fees)','$'+f(risk)],['Stop distance',f((en-sl)/en*100)+'%']];
+ if(tp>en){const gain=qty*((tp-en)-fee*(en+tp)),rr=gain/risk;out.push(['Potential profit (net)','$'+f(gain)],['Risk / reward','1 : '+f(rr)]);if(rr<1.5)W.push('Reward is under 1.5× the risk. You would need to win most trades to profit.')}
+ if(pct>2)W.push('Risking more than 2% per trade makes losing streaks painful.');
+ if(cost>bal)W.push('This size costs more than your balance, which would require leverage. Beginners should avoid it: widen the stop or lower the risk %.');
+ else if(cost>bal*.5)W.push('A single position above 50% of your account is heavy concentration.');
+ if((en-sl)/en<.005)W.push('A stop under 0.5% away is easily hit by normal noise and fees.');
+ $('#rOut').innerHTML=out.map(o=>`<div class="stat"><span class="sub">${o[0]}</span><b>${o[1]}</b></div>`).join('')+W.map(w=>`<p class="warn" style="grid-column:1/-1">⚠ ${w}</p>`).join('');
+}
+['#rBal','#rPct','#rEn','#rSl','#rTp','#rFee'].forEach(i=>$(i).oninput=calc);
+
+/* paper trading */
+const FEE=.001;let P=(()=>{try{return JSON.parse(localStorage.getItem('cl_paper'))}catch(e){}})()||{cash:10000,start:10000,pos:[],hist:[]};
+const save=()=>{try{localStorage.setItem('cl_paper',JSON.stringify(P))}catch(e){}};
+function close(p,why){const px=tick[p.sym].p,pnl=p.qty*px*(1-FEE)-p.cost;P.cash+=p.qty*px*(1-FEE);
+ P.hist.unshift({sym:p.sym,entry:p.entry,exit:px,pnl,why,note:p.note,ts:Date.now()});P.pos=P.pos.filter(x=>x!==p);save()}
+function checkPaper(){P.pos.slice().forEach(p=>{const t=tick[p.sym];if(!t)return;if(p.sl&&t.p<=p.sl)close(p,'Stop-loss');else if(p.tp&&t.p>=p.tp)close(p,'Take-profit')})}
+function renderPaper(){
+ const eq=P.cash+P.pos.reduce((s,p)=>s+(tick[p.sym]?p.qty*tick[p.sym].p:p.cost),0),h=P.hist,wins=h.filter(x=>x.pnl>0),loss=h.filter(x=>x.pnl<=0),avg=a=>a.length?a.reduce((s,x)=>s+x.pnl,0)/a.length:0;
+ $('#pStats').innerHTML=[['Equity','$'+f(eq),eq-P.start],['Cash','$'+f(P.cash)],['Realized P/L','$'+f(h.reduce((s,x)=>s+x.pnl,0))],['Win rate',h.length?f(wins.length/h.length*100,0)+'%':'—'],['Avg win / avg loss',h.length?'$'+f(avg(wins))+' / $'+f(avg(loss)):'—']].map(s=>`<div class="stat"><span class="sub">${s[0]}</span><b>${s[1]}${s[2]!=null?` <small class="${cls(s[2])}">${sg(s[2])}</small>`:''}</b></div>`).join('');
+ $('#pOpen').innerHTML=P.pos.length?P.pos.map((p,i)=>{const n=tick[p.sym]?.p,pl=n?p.qty*n*(1-FEE)-p.cost:null;return`<tr><td>${p.sym}</td><td>${f(p.qty,6)}</td><td>${f(p.entry)}</td><td>${f(n)}</td><td class="${cls(pl)}">${pl==null?'—':sg(pl)}</td><td>${p.sl?f(p.sl):'—'} / ${p.tp?f(p.tp):'—'}</td><td><button class="btn alt" data-i="${i}" aria-label="Close ${p.sym} position">Close</button></td></tr>`}).join(''):'<tr><td colspan="7">No open positions. Open one above.</td></tr>';
+ $('#pHist').innerHTML=h.length?h.slice(0,30).map(x=>`<tr><td>${x.sym}</td><td>${f(x.entry)}</td><td>${f(x.exit)}</td><td class="${cls(x.pnl)}">${sg(x.pnl)}</td><td>${x.why}</td><td style="white-space:normal;text-align:left">${esc(x.note||'')}</td></tr>`).join(''):'<tr><td colspan="6">No closed trades yet.</td></tr>';
+}
+$('#pOpen').onclick=e=>{const i=e.target.dataset.i;if(i!=null&&P.pos[i]&&tick[P.pos[i].sym]){close(P.pos[i],'Manual');renderPaper()}};
+$('#pBuy').onclick=()=>{const sym=$('#pSym').value,amt=parseFloat($('#pAmt').value),sl=parseFloat($('#pSl').value)||0,tp=parseFloat($('#pTp').value)||0,t=tick[sym],m=$('#pMsg');
+ if(!t)return m.textContent='No live price for '+sym+' yet.';if(!(amt>0)||amt>P.cash)return m.textContent='Amount must be above 0 and within your cash ($'+f(P.cash)+').';
+ if(sl&&sl>=t.p)return m.textContent='Stop-loss must be below the current price ('+f(t.p)+').';if(tp&&tp<=t.p)return m.textContent='Take-profit must be above the current price ('+f(t.p)+').';
+ P.cash-=amt;P.pos.push({sym,qty:amt*(1-FEE)/t.p,entry:t.p,cost:amt,sl,tp,note:$('#pNote').value.trim()});save();m.textContent='Bought '+sym+' at '+f(t.p)+'.';$('#pNote').value='';renderPaper()};
+$('#pReset').onclick=()=>{const v=parseFloat(prompt('Starting virtual balance (USDT):','10000'));if(v>0){P={cash:v,start:v,pos:[],hist:[]};save();renderPaper()}};
+
+renderPaper();loadMarket();setInterval(loadMarket,30000);
+</script></body></html>
