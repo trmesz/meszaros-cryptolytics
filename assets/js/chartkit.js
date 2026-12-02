@@ -59,7 +59,7 @@ export function makeChart(el, extra = {}) {
     layout: {
       background: { type: LWC.ColorType.Solid, color: COLORS.bg },
       textColor: COLORS.text,
-      fontFamily: 'Archivo, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+      fontFamily: 'Syne, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
       fontSize: 11,
       attributionLogo: true,
       panes: { separatorColor: COLORS.border, separatorHoverColor: '#3b2f5c', enableResize: true },

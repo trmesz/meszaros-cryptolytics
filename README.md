@@ -50,7 +50,7 @@ assets/js/candlelab.js     interactive "how to read a candle"
 assets/js/glossary.js      every explanation text
 assets/js/pages/*.js       one module per section
 vendor/lightweight-charts/ TradingView Lightweight Charts 5.3.0 (Apache-2.0), installed locally
-vendor/fonts/archivo/      Archivo variable font (OFL-1.1), self-hosted; headings use its 125% width
+vendor/fonts/syne/         Syne variable font (OFL-1.1, weight 400–800), self-hosted
 serve.mjs                  optional local server
 backup/index-original.html the previous single-file version
 ```

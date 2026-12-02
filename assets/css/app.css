@@ -1,21 +1,19 @@
 /* Meszaros · beginner-first crypto learning & analysis. Mobile-first. */
-/* Archivo variable (OFL-1.1), self-hosted. Width axis 62–125%: headings use it fully expanded. */
+/* Syne variable (OFL-1.1), self-hosted. Weight axis 400–800 (no width axis; font-stretch rules below are inert). */
 @font-face {
-  font-family: 'Archivo';
+  font-family: 'Syne';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  src: url(../../vendor/fonts/archivo/archivo-latin-wdth-normal.woff2) format('woff2-variations'), url(../../vendor/fonts/archivo/archivo-latin-wdth-normal.woff2) format('woff2');
+  font-weight: 400 800;
+  src: url(../../vendor/fonts/syne/syne-latin-wght-normal.woff2) format('woff2-variations'), url(../../vendor/fonts/syne/syne-latin-wght-normal.woff2) format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
-  font-family: 'Archivo';
+  font-family: 'Syne';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  src: url(../../vendor/fonts/archivo/archivo-latin-ext-wdth-normal.woff2) format('woff2-variations'), url(../../vendor/fonts/archivo/archivo-latin-ext-wdth-normal.woff2) format('woff2');
+  font-weight: 400 800;
+  src: url(../../vendor/fonts/syne/syne-latin-ext-wght-normal.woff2) format('woff2-variations'), url(../../vendor/fonts/syne/syne-latin-ext-wght-normal.woff2) format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 :root {
@@ -48,7 +46,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--t);
-  font: 15px/1.6 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 15px/1.6 'Syne', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-stretch: 106%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   min-height: 100vh;
@@ -85,6 +83,26 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
   border-bottom: 1px solid var(--b);
 }
 .logo { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; letter-spacing: 0.01em; color: var(--t); text-decoration: none; margin-right: auto; min-height: var(--tap); }
+/* Return to the main site: bottom-left corner. Phones/tablets: floating pill.
+   Desktop (>=1024px): docked at the foot of the side menu column (see wider-screens block). */
+.back {
+  position: fixed; z-index: 25;
+  left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap);
+  padding: 6px 14px 6px 10px; border-radius: 999px; text-decoration: none;
+  font-size: 13px; font-weight: 600; font-stretch: 112%; color: var(--t);
+  background: linear-gradient(160deg, #1a1230 0%, var(--p2) 70%);
+  border: 1px solid var(--v);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16), 0 8px 24px #000a;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.back b { font-weight: 750; letter-spacing: 0.01em; color: #fff; }
+.back svg { flex: none; color: var(--v2); transition: transform .15s ease; }
+.back:hover { border-color: var(--v2); background: linear-gradient(160deg, #24184a 0%, var(--p3) 70%); box-shadow: 0 0 0 4px rgba(182, 156, 255, 0.24), 0 8px 24px #000a; }
+.back:hover svg { transform: translateX(-3px); }
+@media (prefers-reduced-motion: reduce) { .back, .back svg { transition: none; } .back:hover svg { transform: none; } }
+/* Keep the floating pill from covering the last footer lines. */
+@media (max-width: 1023px) { footer { padding-bottom: 76px; } }
 .logo small { color: var(--m); font-weight: 500; font-size: 12px; display: none; }
 .mode {
   display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap);
@@ -460,7 +478,14 @@ footer p { margin: 0 0 6px; }
     flex-direction: column; overflow: visible; border: 0; border-right: 1px solid var(--b);
     padding: 16px 10px; height: calc(100vh - var(--hh, 65px)); top: var(--hh, 65px); gap: 2px; -webkit-mask-image: none; mask-image: none;
     overflow-y: auto;
+    padding-bottom: 80px; /* room for the docked .back button */
   }
+  /* Docked inside the side menu column: same width/inset as the menu links. */
+  .back {
+    left: calc(10px + env(safe-area-inset-left)); bottom: 16px; width: 200px;
+    border-radius: 10px; padding: 8px 12px; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+  }
+  .back:hover { box-shadow: 0 0 0 3px rgba(182, 156, 255, 0.22); }
   .side .grp { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
   .side .grp > span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #7d7397; padding: 4px 12px; }
   .side a { width: 100%; }
