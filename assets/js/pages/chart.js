@@ -1,7 +1,3 @@
-/* Coin space, part 1: the coin and timeframe picker for the whole space, and the chart. Any Binance USDT coin,
-   5 timeframes, volume, EMAs, Bollinger, your open test trades, crosshair + plain-English candle read-out, zoom,
-   keyboard navigation, live updates. */
-
 import { $, esc, fmtPrice, fmtNum, fmtPct, fmtBig, fmtTime, TF, store, isNum, debounce } from '../util.js';
 import { getKlines, srcLine, errorBox, getUniverse } from '../data.js';
 import { explain, explainText, coinField, normCoin, tfSeg, segValue, isBeginner, term } from '../ui.js';
@@ -29,7 +25,7 @@ export const chartPage = {
           <div>${tfSeg('cTf', tf)}</div>
         </div>
         <div class="chips" aria-label="${tr('Popular coins', 'Cryptos populaires')}">${QUICK.map((c) => `<button type="button" class="chip" data-coin="${c}">${c}</button>`).join('')}</div>
-        <div id="cVerdict" aria-live="polite"></div><!-- filled by analysis.js -->
+        <div id="cVerdict" aria-live="polite"></div>
       </div>
       <div class="card">
         <div class="toolbar" style="margin-top:0" role="group" aria-label="${tr('Chart layers', 'Couches du graphique')}">
@@ -191,7 +187,6 @@ function setCoin(v) {
   $('#cCoin').value = focus().coin;
 }
 
-/** Show the coin and timeframe of the whole site, wherever they were changed. */
 function follow() {
   const f = focus();
   if (root.hidden || (f.coin === coin && f.tf === tf && k.length)) return;
@@ -201,7 +196,6 @@ function follow() {
   load();
 }
 
-/** Entry, stop and target of your open test trades on this coin, drawn on the chart. */
 function drawTrades() {
   const list = openOn(coin),
     key = coin + JSON.stringify(list.map((p) => [p.id, p.sl, p.tp]));
@@ -271,7 +265,6 @@ async function load() {
     $('#cInfo').innerHTML = '';
     $('#cMsg').innerHTML = errorBox(err, 'cRetry');
     $('#cSrc').innerHTML = '';
-    // Suggest close matches from the Binance list.
     try {
       const u = await getUniverse();
       const sugg = u.list.filter((x) => x.base.startsWith(coin.slice(0, 2))).slice(0, 6);

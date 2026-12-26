@@ -1,11 +1,7 @@
-/* UI core: router (spaces and side panels), beginner mode, "What does this mean?" boxes, glossary dialog, data-source panel. */
-
 import { $, $$, esc, store, fmtTime, ago } from './util.js';
 import { GLOSSARY } from './glossary.js';
 import { SOURCES, onStatus, getStatus, statusText } from './data.js';
 import { LANG, FR, tr, setLang, frType, tfShort } from './i18n.js';
-
-/* ---------------- Beginner mode ---------------- */
 
 export const isBeginner = () => store.get('beginner', true) !== false;
 
@@ -19,12 +15,6 @@ export function setBeginner(on) {
   document.dispatchEvent(new CustomEvent('modechange', { detail: { beginner: on } }));
 }
 
-/**
- * "What does this mean?" box.
- * @param {string} key glossary key
- * @param {string} [now] optional sentence about the current value ("Right now: …")
- * @param {string} [label] optional custom summary text
- */
 export function explain(key, now = '', label = tr('What does this mean?', 'Qu’est-ce que ça veut dire ?')) {
   const g = GLOSSARY[key];
   const text = g ? g.short : '';
@@ -33,15 +23,11 @@ export function explain(key, now = '', label = tr('What does this mean?', 'Qu’
   }${g ? `<button type="button" class="linkbtn" data-term="${key}">${tr(`More about “${esc(g.term)}”`, `En savoir plus : « ${esc(g.term)} »`)}</button>` : ''}</div></details>`;
 }
 
-/** Free-text explanation box (when there is no single glossary term). */
 export function explainText(html, label = tr('What does this mean?', 'Qu’est-ce que ça veut dire ?')) {
   return `<details class="explain"${isBeginner() ? ' open' : ''}><summary>${esc(label)}</summary><div>${html}</div></details>`;
 }
 
-/** Inline glossary term button. */
 export const term = (key, text) => `<button type="button" class="term" data-term="${key}">${esc(text || GLOSSARY[key]?.term || key)}</button>`;
-
-/* ---------------- Glossary dialog ---------------- */
 
 export function openTerm(key) {
   const g = GLOSSARY[key];
@@ -53,8 +39,6 @@ export function openTerm(key) {
   if (typeof d.showModal === 'function') d.showModal();
   else d.setAttribute('open', '');
 }
-
-/* ---------------- Toast ---------------- */
 
 let toastT;
 export function toast(msg) {
@@ -72,31 +56,23 @@ export function toast(msg) {
   toastT = setTimeout(() => (t.hidden = true), 3500);
 }
 
-/* ---------------- Router ---------------- */
-
-/* A space is one entry of the menu: one page made of one or more sections, shown together. Every section
-   keeps its own address (#/feargreed, #/analysis…), which opens its space and scrolls to it.
-   A side panel (#/checklist, #/risk, #/glossary) opens on top of the space you are in, which stays as it is. */
-const pages = new Map(); // id -> { mod, inited, space: [section ids] } or { mod, inited, over: default space } for a panel
-const MOVED = { paper: 'signals' }; // old addresses that people may have bookmarked
-let current = null; // first section of the space on screen
-let backTo = ''; // address of that space, put back when a side panel closes
+const pages = new Map();
+const MOVED = { paper: 'signals' };
+let current = null;
+let backTo = '';
 let firstRoute = true;
 let stopLanding = null;
 
-/** @param {Record<string, object>} mods section id -> module, in page order */
 export function registerSpace(mods) {
   const space = Object.keys(mods);
   for (const id of space) pages.set(id, { mod: mods[id], inited: false, space });
 }
 
-/** @param {string} over space to show underneath when the panel is opened directly from a link */
 export function registerPanel(id, mod, over) {
   pages.set(id, { mod, inited: false, over });
   const dlg = $('#page-' + id);
   dlg.addEventListener('click', (e) => (e.target === dlg || e.target.closest('[data-close]')) && dlg.close());
   dlg.addEventListener('close', () => {
-    // Closed by hand: the address goes back to the page underneath. (If you went elsewhere, it already changed.)
     if (dlg.open || parseHash().id !== id) return;
     history.replaceState(null, '', backTo);
     setTitle(current);
@@ -140,11 +116,10 @@ function route(e) {
   const came = from && pages.get(parseHash(from).id);
   if (pages.get(id).space) {
     $$('dialog[open]').forEach((d) => d.close());
-    if (came?.over && location.hash === backTo) return setTitle(current); // "back" out of a panel: the page never left
+    if (came?.over && location.hash === backTo) return setTitle(current);
     return showSpace(id, params);
   }
 
-  // A panel replaces another panel, but opens above a trade being prepared, which is still there afterwards.
   $$('dialog[open]:not(.ticket)').forEach((d) => d.close());
   if (came?.space) backTo = from;
   if (!current) {
@@ -170,14 +145,12 @@ function showSpace(id, params) {
   $$('.side a').forEach((a) => (a.dataset.page === main ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   setTitle(main);
   window.scrollTo({ top: 0, behavior: 'instant' });
-  // Move focus to the new heading for keyboard/screen-reader users (not on first load).
   if (!firstRoute && (changed || id !== main)) heading(id).focus({ preventScroll: true });
   firstRoute = false;
   for (const s of space) start(s, params);
   if (id !== main) landOn($('#page-' + id));
 }
 
-/** Scroll to a section, and stay on it while what is above it is still loading and pushing it down. */
 function landOn(sec) {
   const jump = () => sec.scrollIntoView({ block: 'start', behavior: 'instant' });
   const ro = new ResizeObserver(jump);
@@ -200,13 +173,10 @@ export function startRouter() {
   route();
 }
 
-/* ---------------- Sources panel ---------------- */
-
 function renderSources(st) {
   const keys = Object.keys(SOURCES);
   const bad = keys.filter((k) => st[k].ok === false).length;
   const good = keys.filter((k) => st[k].ok === true).length;
-  // Sources a page never calls stay "not used yet" (grey), they do not keep the header on "Connecting…".
   $('#srcSum').innerHTML = keys
     .map((k) => `<span class="dot ${st[k].ok == null ? '' : st[k].ok ? 'ok' : 'bad'}" aria-hidden="true"></span>`)
     .join('') + `<span>${bad ? tr(bad + ' source' + (bad > 1 ? 's' : '') + ' failing', bad + ' source' + (bad > 1 ? 's' : '') + ' en échec') : good ? tr('Live data', 'Données en direct') : tr('Connecting…', 'Connexion…')}</span>`;
@@ -223,7 +193,6 @@ function renderSources(st) {
 }
 
 export function initChrome() {
-  // Language: html lang, static texts (data-fr attributes), picker.
   document.documentElement.lang = LANG;
   if (FR) {
     document.querySelectorAll('[data-fr]').forEach((el) => (el.innerHTML = frType(el.dataset.fr)));
@@ -236,11 +205,9 @@ export function initChrome() {
   ls.value = LANG;
   ls.addEventListener('change', () => setLang(ls.value));
 
-  // Beginner mode
   setBeginner(isBeginner());
   $('#modeBtn').addEventListener('click', () => setBeginner(!isBeginner()));
 
-  // Sources
   onStatus(renderSources);
   setInterval(() => renderSources(getStatus()), 15000);
   document.addEventListener('click', (e) => {
@@ -254,7 +221,6 @@ export function initChrome() {
     }
   });
 
-  // Glossary links + navigation links anywhere
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-term]');
     if (t) {
@@ -276,16 +242,12 @@ export function initChrome() {
     if (e.target === dlg) dlg.close();
   });
 
-  // Keep sticky offsets right when the header wraps.
   const hdr = $('.top');
   const setH = () => document.documentElement.style.setProperty('--hh', hdr.offsetHeight + 'px');
   setH();
   new ResizeObserver(setH).observe(hdr);
 }
 
-/* ---------------- shared bits ---------------- */
-
-/** Coin <input> with datalist, validated against the Binance list. */
 export function coinField(id, label, value = 'BTC', hint = tr('Type a coin symbol, e.g. BTC, ETH, SOL.', 'Tapez le symbole d’une crypto, par ex. BTC, ETH, SOL.')) {
   return `<div><label for="${id}">${esc(label)}</label><input id="${id}" list="coinList" value="${esc(value)}" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-describedby="${id}-h"><div class="hint" id="${id}-h">${esc(hint)}</div></div>`;
 }
@@ -310,7 +272,6 @@ export function tfSeg(name, selected = '1h', list = ['15m', '1h', '4h', '1d', '1
     .join('')}</div></fieldset>`;
 }
 
-/** Short timeframe label shown to people (French: 1j, 1s). The internal value stays 1d / 1w. */
 export { tfShort };
 
 export const segValue = (root, name) => root.querySelector(`input[name="${name}"]:checked`)?.value;

@@ -1,5 +1,3 @@
-/* Market overview: global stats, plain-language summary, top coins. */
-
 import { $, esc, fmtPrice, fmtPct, fmtBig, chgHtml, fmtTime, fmtDate, usd, isNum, clamp } from '../util.js';
 import { getUniverse, getTickers, getGlobal, getFearGreed, srcLine, errorBox } from '../data.js';
 import { explain, explainText, term } from '../ui.js';
@@ -7,7 +5,7 @@ import { tr } from '../i18n.js';
 import { fngZone, fngLabel } from './feargreed.js';
 import { autoTick } from './checklist.js';
 
-const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']); // wrapped duplicates of BTC/ETH
+const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
 let root, timer, topBases = [], tick = {}, tickTs = 0, sortKey = 'qv', sortDir = -1, filter = '';
 let global = null, globalErr = '', fng = null, fngErr = '', tickErr = '';
 
@@ -87,8 +85,8 @@ export const home = {
 let n = 0;
 function refresh() {
   loadTickers();
-  if (n % 6 === 0) loadGlobal(); // every 3 min (CoinGecko free tier is rate-limited)
-  if (n % 20 === 0) loadFng(); // every 10 min (the index updates daily)
+  if (n % 6 === 0) loadGlobal();
+  if (n % 20 === 0) loadFng();
   n++;
 }
 
@@ -184,7 +182,6 @@ function stat(k, v, w, src, exp, extraCls = '') {
 
 function renderStats() {
   const out = [];
-  // CoinGecko global
   if (global) {
     const mc = fmtBig(global.mcap),
       vol = fmtBig(global.vol);
@@ -239,7 +236,6 @@ function renderStats() {
     out.push(`<div class="stat" style="grid-column:1/-1"><span class="k">${tr('Market cap, volume, Bitcoin dominance', 'Capitalisation, volume, dominance du Bitcoin')}</span>${errorBox(globalErr, 'retryGlobal')}</div>`);
   } else out.push(`<div class="stat"><span class="k">${tr('Global market', 'Marché global')}</span><span class="loading">${tr('Loading CoinGecko…', 'Chargement de CoinGecko…')}</span></div>`);
 
-  // Fear & Greed
   const fgTitle = tr('Fear & Greed Index', 'Indice Fear & Greed');
   if (fng) {
     const r = fng.rows[0],
@@ -257,7 +253,6 @@ function renderStats() {
   } else if (fngErr) out.push(`<div class="stat"><span class="k">${fgTitle}</span>${errorBox(fngErr, 'retryFng')}</div>`);
   else out.push(`<div class="stat"><span class="k">${fgTitle}</span><span class="loading">${tr('Loading…', 'Chargement…')}</span></div>`);
 
-  // BTC / ETH from Binance
   for (const b of ['BTC', 'ETH']) {
     const t = tick[b];
     if (!t) continue;

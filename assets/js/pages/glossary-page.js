@@ -1,5 +1,3 @@
-/* Searchable glossary. */
-
 import { $, esc, debounce } from '../util.js';
 import { GLOSSARY, glossaryKeys } from '../glossary.js';
 import { tr } from '../i18n.js';
@@ -8,7 +6,6 @@ const TAGS = { analysis: tr('analysis', 'analyse'), basics: tr('basics', 'bases'
 
 let root;
 
-// Lower-case, no accents, non-breaking spaces as spaces (keeps length, so highlighting offsets stay valid).
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[  ]/g, ' ');
 
 function hl(text, q) {
@@ -49,7 +46,6 @@ function render() {
     if (!q) return true;
     return [g.term, g.short, g.more || '', g.example || '', ...(g.aka || []), k].some((s) => norm(s).includes(q));
   });
-  // Term-name matches first.
   if (q) keys.sort((a, b) => (norm(GLOSSARY[b].term).includes(q) ? 1 : 0) - (norm(GLOSSARY[a].term).includes(q) ? 1 : 0));
   $('#gCount').textContent = keys.length
     ? tr(`${keys.length} term${keys.length > 1 ? 's' : ''}`, `${keys.length} terme${keys.length > 1 ? 's' : ''}`)

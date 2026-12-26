@@ -1,7 +1,3 @@
-/* The Trade space: signals and test trades. This file: the scanner, explicit BUY / SELL / WAIT for many coins, from the
-   same fixed rules as the coin analysis, plus each coin's real track record of those rules. Nothing is
-   predicted or invented. The test-trade half (account, open trades, journal) is mounted from paper.js. */
-
 import { $, esc, fmtPrice, fmtPct, fmtNum, fmtBig, fmtDate, fmtTime, chgHtml, usd, TF } from '../util.js';
 import { getUniverse, getKlines, srcLine, errorBox } from '../data.js';
 import { explainText, tfSeg, segValue, term } from '../ui.js';
@@ -12,7 +8,7 @@ import { mountPaper, renderPaper, showTrade, heldHtml } from './paper.js';
 import { tr, tfShort } from '../i18n.js';
 
 const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
-const THIN = 10e6; // under $10M traded in 24h = thin liquidity warning
+const THIN = 10e6;
 const W_BUY = tr('BUY', 'ACHETER'),
   W_SELL = tr('SELL', 'VENDRE'),
   W_WAIT = tr('WAIT', 'ATTENDRE');
@@ -103,7 +99,6 @@ export const signals = {
     renderPaper();
     refreshPrices();
     if (p.mine) {
-      // One-time instruction ("see it", "sell my trade"): drop it from the address so a reload does not repeat it.
       history.replaceState(null, '', '#/signals');
       showTrade(p.mine, p.act);
     }
@@ -114,18 +109,15 @@ export const signals = {
   },
 };
 
-/** Open the ticket for a scanned coin, with the plan of its BUY signal when it has one. */
 function testTrade(sym) {
   const x = scan?.rows.find((r) => r.coin.base === sym);
   if (x?.v?.dir > 0) openTicket({ sym, sl: x.lv.stop, tp: x.lv.t1, source: 'Buy / Sell signal' });
   else openTicket({ sym });
 }
 
-/** Signals on coins you already hold say so, with the live result. */
 function renderHeld() {
   root.querySelectorAll('[data-held]').forEach((el) => {
     const html = heldHtml(el.dataset.held, +el.dataset.dir);
-    // Refreshed every 30 s: leave a button the keyboard is on where it is.
     if (el.contains(document.activeElement) && html) return;
     el.innerHTML = html;
     el.hidden = !html;

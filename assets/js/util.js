@@ -1,5 +1,3 @@
-/* Small shared helpers: DOM, formatting, storage. No network code here. */
-
 import { LOCALE, FR, tr } from './i18n.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -11,9 +9,6 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 export const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/* ---------- number formatting ---------- */
-
-/** Price with sensible precision: 97,123.45 · 2.3456 · 0.00001234 */
 export function fmtPrice(n) {
   if (!isNum(n)) return '—';
   const a = Math.abs(n);
@@ -35,7 +30,6 @@ export function fmtUsd(n, d = 2) {
   return (n < 0 ? '−$' : '$') + s;
 }
 
-/** $3.21T style, plus a plain-words version for beginners. */
 export function fmtBig(n) {
   if (!isNum(n)) return { short: '—', words: '' };
   const a = Math.abs(n);
@@ -60,10 +54,8 @@ export function fmtPct(n, d = 2, sign = true) {
   return (n > 0 ? '+' : n < 0 ? '−' : '') + s + pc;
 }
 
-/** Price with the dollar sign in the right place for the language: $60,256.94 / 60 256,94 $ */
 export const usd = (n) => (!isNum(n) ? '—' : FR ? fmtPrice(n) + ' $' : '$' + fmtPrice(n));
 
-/** Arrow + sign so direction never relies on colour alone. */
 export function chgHtml(n, d = 2) {
   if (!isNum(n)) return '<span>—</span>';
   const c = n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
@@ -72,8 +64,6 @@ export function chgHtml(n, d = 2) {
 }
 
 export const cls = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
-
-/* ---------- time formatting ---------- */
 
 export const fmtTime = (ts) => new Date(ts).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 export const fmtDate = (ts) => new Date(ts).toLocaleDateString(LOCALE, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -99,8 +89,6 @@ export const TF = {
   '1w': { ms: 7 * 24 * 60 * 60e3, label: tr('1 week', '1 semaine'), the: tr('in this week', 'sur cette semaine'), per: tr('weekly', 'hebdomadaires') },
 };export const TF_LIST = Object.keys(TF);
 
-/* ---------- storage (never throws) ---------- */
-
 const PFX = 'cl_';
 export const store = {
   get(k, def = null) {
@@ -125,8 +113,6 @@ export const todayKey = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-
-/* ---------- misc ---------- */
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

@@ -1,10 +1,8 @@
-/* Interactive "How to read a candle": drag (or use arrow keys on) Open, Close, High, Low. */
-
 import { esc, clamp } from './util.js';
 import { candleStory, COLORS } from './chartkit.js';
 import { tr, FR } from './i18n.js';
 
-const $n = (n) => (FR ? `${n}\u00a0$` : `$${n}`); // whole-dollar amounts in the lesson
+const $n = (n) => (FR ? `${n}\u00a0$` : `$${n}`);
 const PRESET_LABEL = { 'Strong buyers': tr('Strong buyers', 'Acheteurs forts'), 'Strong sellers': tr('Strong sellers', 'Vendeurs forts'), 'Doji (indecision)': tr('Doji (indecision)', 'Doji (indécision)'), Hammer: tr('Hammer', 'Marteau'), 'Shooting star': tr('Shooting star', 'Étoile filante') };
 
 const PRESETS = {
@@ -21,7 +19,7 @@ const CHALLENGES = [
   { id: 'hammer', t: tr('Make a hammer: small body near the top, long lower wick.', 'Faites un marteau : petit corps en haut, longue mèche basse.'), ok: (v) => { const b = Math.abs(v.c - v.o), r = v.h - v.l; return r > 0 && b > 0 && b / r < 0.35 && Math.min(v.o, v.c) - v.l >= 2 * b && v.h - Math.max(v.o, v.c) <= b; } },
 ];
 
-const Y0 = 24, Y1 = 316; // svg y for price 100 and 0
+const Y0 = 24, Y1 = 316;
 const y = (p) => Y1 - (p / 100) * (Y1 - Y0);
 const pFromY = (yy) => clamp(Math.round(((Y1 - yy) / (Y1 - Y0)) * 100), 1, 100);
 
@@ -49,7 +47,6 @@ export function mountCandleLab(el) {
     </div>`;
   const svg = el.querySelector('#clSvg');
 
-  // grid
   let g = '';
   for (let p = 0; p <= 100; p += 20) g += `<line x1="40" x2="310" y1="${y(p)}" y2="${y(p)}" stroke="#1d1730"/><text x="34" y="${y(p) + 4}" fill="#a99fc2" font-size="11" text-anchor="end">${$n(p)}</text>`;
   svg.querySelector('#clGrid').innerHTML = g;
@@ -141,7 +138,6 @@ export function mountCandleLab(el) {
     draw();
   }
 
-  // pointer dragging
   let drag = null;
   const toSvgY = (e) => {
     const pt = svg.createSVGPoint();

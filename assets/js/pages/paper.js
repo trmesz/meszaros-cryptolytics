@@ -1,6 +1,3 @@
-/* The test-trade half of the Trade space: account bar, open trades, journal.
-   Rules and storage live in account.js, the buy form in ticket.js. */
-
 import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, fmtDateTime, ago, cls, clamp, isNum, downloadFile, chgHtml, usd, todayKey, h } from '../util.js';
 import { srcLine, errorBox } from '../data.js';
 import { explain, term, toast } from '../ui.js';
@@ -15,7 +12,6 @@ let mounted = false, eqChart = null;
 
 const signed = (n) => `<span class="${cls(n)}">${n > 0 ? '+' : ''}${fmtUsd(n)}</span>`;
 
-/** Fill the three containers of the page: account bar, open trades, journal. */
 export function mountPaper({ bar, trades, journal }) {
   bar.innerHTML = `<section class="card hl desk" aria-label="${tr('Practice account', 'Compte d’entraînement')}">
       <div class="desk-stats" id="pStats"></div>
@@ -64,7 +60,7 @@ export function renderPaper() {
   if (!mounted) return;
   renderBar();
   renderOpen();
-  if (!$('#pEq').closest('[hidden]')) renderJournal(); // the chart needs a visible container
+  if (!$('#pEq').closest('[hidden]')) renderJournal();
 }
 
 onAccount((closed) => {
@@ -72,8 +68,6 @@ onAccount((closed) => {
   renderPaper();
 });
 onChecklist(() => mounted && renderBar());
-
-/* ---------------- account bar ---------------- */
 
 function renderBar() {
   const { start, cash, pos } = account(),
@@ -90,8 +84,6 @@ function renderBar() {
       : `<a href="#/checklist" class="up">${tr('✓ Today’s pre-trade checklist is complete.', '✓ La check-list du jour est complète.')}</a>`) + ` · <a href="#/risk">${tr('Risk calculator', 'Calculateur de risque')}</a>`;
 }
 
-/* ---------------- open trades ---------------- */
-
 function renderOpen() {
   const { pos } = account(),
     box = $('#pOpen'),
@@ -100,7 +92,6 @@ function renderOpen() {
   $('#pTotal').innerHTML = pos.length ? signed(openPnl()) : '';
   $('#pNone').hidden = pos.length > 0;
 
-  // Cards are kept between refreshes (only the live part changes), so a form being filled in is never wiped.
   const ids = new Set(pos.map((p) => p.id));
   box.querySelectorAll('[data-pos]').forEach((el) => ids.has(el.dataset.pos) || el.remove());
   for (const p of pos) {
@@ -109,7 +100,7 @@ function renderOpen() {
       el = h(`<article class="poscard" data-pos="${esc(p.id)}"><div class="pos-live"></div>
         <div class="flex pos-acts"><button class="btn sm" type="button" data-act="sell">${tr('Sell', 'Vendre')}</button><button class="btn ghost sm" type="button" data-act="edit">${tr('Stop / target', 'Stop / objectif')}</button></div>
         <div class="pos-form"></div></article>`);
-      box.prepend(el); // newest first
+      box.prepend(el);
     }
     $('.pos-live', el).innerHTML = liveHtml(p);
   }
@@ -135,7 +126,6 @@ function liveHtml(p) {
     <p class="note">${tr('Bought', 'Acheté')} ${fmtUsd(p.cost)} ${tr('at', 'à')} ${fmtPrice(p.entry)} · ${tr('now', 'actuel')} <b>${isNum(now) ? fmtPrice(now) : '—'}</b> · ${ago(p.ts)}</p>`;
 }
 
-/** Where the price is between the stop (left) and the target (right). */
 function track(p, now) {
   if (!p.sl || !p.tp || !isNum(now)) return '';
   const at = (v) => clamp(((v - p.sl) / (p.tp - p.sl)) * 100, 0, 100);
@@ -172,7 +162,7 @@ function openForm(id, act) {
       if (selling) {
         const t = await sell(id, form.elements.lesson.value.trim());
         if (t) toast(tr(`Sold ${t.sym} at ${usd(t.exit)}: ${fmtUsd(t.pnl)}.`, `${t.sym} vendu à ${usd(t.exit)} : ${fmtUsd(t.pnl)}.`));
-        $('#pTitle').closest('summary').focus({ preventScroll: true }); // the card is gone
+        $('#pTitle').closest('summary').focus({ preventScroll: true });
       } else {
         await setLevels(id, parseFloat(form.elements.sl.value) || 0, parseFloat(form.elements.tp.value) || 0);
         close();
@@ -186,7 +176,6 @@ function openForm(id, act) {
   });
 }
 
-/** Bring the newest open trade on a coin into view, optionally with its sell form open. */
 export function showTrade(sym, act = '') {
   const p = openOn(sym).pop();
   if (!p) return;
@@ -196,15 +185,12 @@ export function showTrade(sym, act = '') {
   else $('[data-act]', cardOf(p.id)).focus({ preventScroll: true });
 }
 
-/** One line about the open trades on a coin, shown on its signal and its analysis ('' when there are none). */
 export function heldHtml(sym, dir) {
   const list = openOn(sym);
   if (!list.length) return '';
   return `<span>${tr(`You hold ${list.length} test trade${list.length > 1 ? 's' : ''}:`, `Vous avez ${list.length} test trade${list.length > 1 ? 's' : ''} :`)} <b>${signed(openPnl(list))}</b></span>
     <button class="btn ${dir < 0 ? 'danger' : 'ghost'} sm" type="button" data-go="signals" data-p-mine="${esc(sym)}" data-p-act="${dir < 0 ? 'sell' : ''}">${dir < 0 ? tr('Sell my trade', 'Vendre mon trade') : tr('See it', 'Le voir')}</button>`;
 }
-
-/* ---------------- journal ---------------- */
 
 function renderJournal() {
   const { hist } = account();

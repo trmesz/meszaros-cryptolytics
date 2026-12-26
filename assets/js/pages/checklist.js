@@ -1,7 +1,3 @@
-/* Daily pre-trade checklist with live market context, a side panel. Resets every day.
-   What the site can see for itself (market looked at, coin analysed, trade planned) is ticked by autoTick();
-   the questions about you stay yours to answer. */
-
 import { $, esc, fmtPrice, fmtPct, chgHtml, usd, store, todayKey, fmtDate } from '../util.js';
 import { getFearGreed, getKlines, srcLine } from '../data.js';
 import { term } from '../ui.js';
@@ -30,7 +26,6 @@ function state() {
 }
 
 const listeners = new Set();
-/** Called after every change of the checklist, wherever it came from. */
 export const onChecklist = (fn) => listeners.add(fn);
 
 function save(s) {
@@ -44,7 +39,6 @@ function save(s) {
   listeners.forEach((fn) => fn());
 }
 
-/** Items the site can verify, e.g. { plan: true, size: false }. An item you set by hand is never changed. */
 export function autoTick(items) {
   const s = state();
   const news = Object.entries(items).filter(([id, ok]) => !s.hand[id] && !!s.checked[id] !== ok);
@@ -83,7 +77,7 @@ export const checklist = {
       s.checked[e.target.value] = e.target.checked;
       s.hand[e.target.value] = true;
       save(s);
-      $(`#clList input[value="${e.target.value}"]`).focus(); // the list was redrawn
+      $(`#clList input[value="${e.target.value}"]`).focus();
     });
     $('#clReset').onclick = () => {
       save({ date: todayKey(), checked: {}, hand: Object.fromEntries(ITEMS.map((i) => [i.id, true])) });
@@ -92,7 +86,7 @@ export const checklist = {
     update();
   },
   show() {
-    renderList(); // a new day may have started since
+    renderList();
     update();
     loadCtx();
   },

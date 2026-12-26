@@ -1,13 +1,9 @@
-/* Practice account ("test trades"): virtual money, real Binance prices, stored in this browser only.
-   State and rules only, no DOM. The storage key stays "cl_paper" so accounts from previous versions carry over. */
-
 import { store, uid, fmtUsd, fmtPrice } from './util.js';
 import { getTickers, getPrice, getKlinesRange } from './data.js';
 import { tr } from './i18n.js';
 
 export const FEE = 0.001;
 
-// Stored values stay in English (so journals work in both languages); they are translated only for display.
 const LBL_FR = {
   Calm: 'Calme', Confident: 'Confiant', Excited: 'Excité', Anxious: 'Anxieux', 'FOMO (afraid to miss out)': 'FOMO (peur de rater)', Bored: 'Ennuyé', 'Want to win back a loss': 'Envie de me refaire',
   'Buy / Sell signal': 'Signal achat / vente', 'My own chart reading': 'Ma propre lecture du graphique', 'Analysis page scenario': 'Scénario de la page Analyse', 'Fear & Greed / market mood': 'Fear & Greed / humeur du marché', 'Social media / a friend': 'Réseaux sociaux / un ami', 'Just experimenting': 'Simple expérience',
@@ -29,30 +25,24 @@ function load() {
 }
 const save = () => store.set('paper', P);
 
-/* ---------------- reading ---------------- */
-
 export const account = () => P;
 export const priceOf = (sym) => tick[sym]?.price;
 export const priceStatus = () => ({ ts: tickTs, err: tickErr });
 export const openOn = (sym) => P.pos.filter((p) => p.sym === sym);
 
-/** What a position would earn if it were sold at `px`, both fees included. */
 export const pnlAt = (p, px) => p.qty * px * (1 - FEE) - p.cost;
 export const qtyFor = (amt, price) => (amt * (1 - FEE)) / price;
 
-/** Live result of some positions. Positions whose price is not known yet count as 0. */
 export const openPnl = (list = P.pos) => list.reduce((s, p) => s + (priceOf(p.sym) ? pnlAt(p, priceOf(p.sym)) : 0), 0);
 export const equity = () => P.cash + P.pos.reduce((s, p) => s + p.cost, 0) + openPnl();
 
 export const toCents = (x) => Math.floor(x * 100 + 1e-6) / 100;
 
-/** Amount to spend so that hitting the stop costs `pct` % of the account, fees included. Capped at the cash left. */
 export function amountForRisk(price, sl, pct) {
   const lossPerDollar = 1 - ((1 - FEE) ** 2 * sl) / price;
   return toCents(Math.min((equity() * pct) / 100 / lossPerDollar, P.cash));
 }
 
-/** Everything wrong with an order, per field: {} when it is valid. Pass only the fields to check. */
 export function orderProblems({ amt, sl, tp, price }) {
   const bad = {};
   if (amt !== undefined) {
@@ -70,16 +60,10 @@ function assertOrder(o) {
   if (msgs.length) throw Object.assign(new Error(msgs.join(' ')), { fields });
 }
 
-/* ---------------- change notifications ---------------- */
-
 const listeners = new Set();
-/** Called after every price refresh or account change. `closed` = the trade a stop or target just closed, if any. */
 export const onAccount = (fn) => listeners.add(fn);
 const changed = (closed = null) => listeners.forEach((fn) => fn(closed));
 
-/* ---------------- orders ---------------- */
-
-/** Buy at a fresh Binance price. Throws (with `.fields`) if the order is not valid at that price. */
 export async function buy({ sym, amt, sl = 0, tp = 0, note = '', emotion = '', source = '', checklist = '' }) {
   const { price, ts } = await getPrice(sym);
   assertOrder({ amt, sl, tp, price });
@@ -93,7 +77,6 @@ export async function buy({ sym, amt, sl = 0, tp = 0, note = '', emotion = '', s
   return p;
 }
 
-/** Sell at a fresh Binance price. Returns the closed trade, or null if a stop or target closed it first. */
 export async function sell(id, lesson = '') {
   const p = P.pos.find((x) => x.id === id);
   if (!p) return null;
@@ -103,7 +86,6 @@ export async function sell(id, lesson = '') {
   return h;
 }
 
-/** Move the stop and target of an open trade (0 = none). */
 export async function setLevels(id, sl, tp) {
   const p = P.pos.find((x) => x.id === id);
   if (!p) return;
@@ -111,14 +93,12 @@ export async function setLevels(id, sl, tp) {
   assertOrder({ sl, tp, price });
   const now = P.pos.find((x) => x.id === id);
   if (!now) return;
-  // lastCheck moves too: the new levels must never be replayed against older candles.
   Object.assign(now, { sl, tp, lastCheck: ts });
   save();
   changed();
 }
 
 function closePos(id, px, why, ts = Date.now(), lesson = '') {
-  // Looked up by id at the last moment: during a network wait the trade may already have been closed.
   const p = P.pos.find((x) => x.id === id);
   if (!p) return null;
   const pnl = pnlAt(p, px);
@@ -148,10 +128,7 @@ export function restoreAccount(text) {
   changed();
 }
 
-/* ---------------- monitoring (runs on every page) ---------------- */
-
 export function startAccountWatch() {
-  // Another tab of this site changed the account: use its version instead of overwriting it later.
   window.addEventListener('storage', (e) => {
     if (e.key !== 'cl_paper') return;
     P = load();
@@ -164,9 +141,7 @@ export function startAccountWatch() {
   });
 }
 
-/** Fetch live prices of the open trades and apply their stops and targets. */
 export async function refreshPrices() {
-  // Wait for the replay of the time away: a live check first would skip stops that were hit meanwhile.
   if (!caughtUp || !P.pos.length) return;
   try {
     tick = { ...tick, ...(await getTickers(P.pos.map((p) => p.sym))) };
@@ -186,7 +161,6 @@ export async function refreshPrices() {
   changed();
 }
 
-/** While the page was closed, did a stop or target get hit? Replays real candles since the last check. */
 async function catchUp() {
   const now = Date.now();
   for (const p of P.pos.slice()) {
@@ -207,13 +181,11 @@ async function catchUp() {
         p.lastCheck = k.ct;
       }
     } catch {
-      /* keep the position open; it will be checked live */
     }
   }
   save();
 }
 
-/** Exit inside one candle, if any. Cautious: if both levels fall inside the same candle, the stop is assumed to hit first. */
 export function exitIn(k, { sl, tp }) {
   if (sl && k.o <= sl) return { px: k.o, why: 'Stop-loss (gap, while away)' };
   if (sl && k.l <= sl) return { px: sl, why: 'Stop-loss (while away)' };

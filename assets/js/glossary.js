@@ -1,9 +1,6 @@
 import { FR, frType, LOCALE } from './i18n.js';
 import { GLOSSARY_FR } from './i18n/fr-glossary.js';
 
-/* Plain-language glossary. `short` is the one-liner used in "What does this mean?" boxes,
-   `more` is shown in the glossary and the term pop-up. Keys are referenced across the app. */
-
 export const GLOSSARY = {
   price: {
     term: 'Price',
@@ -333,7 +330,6 @@ export const GLOSSARY = {
   },
 };
 
-// French: overlay the French text, keep both French and English search words.
 if (FR)
   for (const [k, v] of Object.entries(GLOSSARY_FR)) {
     const e = GLOSSARY[k];
@@ -343,7 +339,6 @@ if (FR)
     e.short = frType(v.short);
     if (v.more) e.more = frType(v.more);
     if (v.example) e.example = frType(v.example);
-    // Search uses French + English words; the "Also:" line shows the French list once (case-insensitive).
     e.aka = [...new Set([...(v.aka || []), ...(e.aka || []), en])];
     const seen = new Set([e.term.toLowerCase()]);
     e.akaShow = (v.aka || []).filter((a) => !seen.has(a.toLowerCase()) && seen.add(a.toLowerCase()));

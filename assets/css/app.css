@@ -1,5 +1,3 @@
-/* Meszaros · beginner-first crypto learning & analysis. Mobile-first. */
-/* Syne variable (OFL-1.1), self-hosted. Weight axis 400–800 (no width axis; font-stretch rules below are inert). */
 @font-face {
   font-family: 'Syne';
   font-style: normal;
@@ -32,13 +30,12 @@
   --r: #f87171;
   --w: #fbbf24;
   --o: #f18a59;
-  /* chart series (validated: dark surface, all-pairs CVD-safe) */
   --s1: #9887ef;
   --s2: #e76624;
   --s3: #00a888;
   --radius: 12px;
   --tap: 44px;
-  --pinned: calc(var(--hh, 65px) + 58px); /* height of the bars that stay on screen: header + menu */
+  --pinned: calc(var(--hh, 65px) + 58px);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -55,7 +52,6 @@ body {
 a { color: var(--v2); }
 :focus-visible { outline: 2px solid var(--v2); outline-offset: 2px; border-radius: 4px; }
 [hidden] { display: none !important; }
-/* ---------- wide display typography ---------- */
 h1, h2, h3, .logo, .big, .verdict .big, .stat .v, .lesson-card b, .candle-info .head, dialog h2, .steps li::before {
   font-stretch: 125%;
   letter-spacing: -0.01em;
@@ -64,17 +60,14 @@ h1, h2, h3, .logo, .big, .verdict .big, .stat .v, .lesson-card b, .candle-info .
 h2 { font-weight: 750; }
 .chip, .btn, .seg span, .mode, .sources > summary { font-stretch: 112%; }
 .side a { font-stretch: 110%; }
-/* Dense number areas stay at normal width so they fit on phones. */
 table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legend { font-stretch: 100%; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-/* Shown only if app.js never runs (e.g. opened via file://). app.js removes it on start. */
 .bootwarn { margin: 12px; padding: 12px 14px; border: 1px solid #7f1d1d; background: #1d0b10; border-radius: 10px; font-size: 14px; opacity: 0; animation: bootwarn 0s 4s forwards; }
 .bootwarn b { color: var(--r); }
 @keyframes bootwarn { to { opacity: 1; } }
 .skip { position: absolute; left: 8px; top: -60px; background: var(--v); color: #fff; padding: 10px 14px; border-radius: 8px; z-index: 100; text-decoration: none; font-weight: 600; }
 .skip:focus { top: 8px; }
 
-/* ---------- header ---------- */
 .top {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -84,8 +77,6 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
   border-bottom: 1px solid var(--b);
 }
 .logo { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; letter-spacing: 0.01em; color: var(--t); text-decoration: none; margin-right: auto; min-height: var(--tap); }
-/* Return to the main site: bottom-left corner. Phones/tablets: at the end of the page (see below).
-   Desktop (>=1024px): docked at the foot of the side menu column (see wider-screens block). */
 .back {
   position: fixed; z-index: 25;
   left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom));
@@ -102,14 +93,11 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
 .back:hover { border-color: var(--v2); background: linear-gradient(160deg, #24184a 0%, var(--p3) 70%); box-shadow: 0 0 0 4px rgba(182, 156, 255, 0.24), 0 8px 24px #000a; }
 .back:hover svg { transform: translateX(-3px); }
 @media (prefers-reduced-motion: reduce) { .back, .back svg { transition: none; } .back:hover svg { transform: none; } }
-/* Phones/tablets: the button waits at the bottom-left end of the page, in room kept under the footer,
-   so it never covers text while scrolling. */
 @media (max-width: 1023px) {
   body { position: relative; }
   .back { position: absolute; }
   body > footer { padding-bottom: 76px; }
 }
-/* Phones: arrow only. */
 @media (max-width: 760px) {
   .back { width: var(--tap); padding: 0; justify-content: center; }
   .back b { display: none; }
@@ -125,7 +113,6 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
 .mode[aria-pressed='true'] .knob { background: var(--v); }
 .mode[aria-pressed='true'] .knob::after { left: 17px; background: #fff; }
 
-/* Phones: the header (logo, beginner mode, language, sources) scrolls away; only the menu stays pinned. */
 @media (max-width: 559px) {
   .top { position: static; }
   .side { top: 0 !important; }
@@ -162,7 +149,6 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
 .dot.bad { background: var(--r); }
 .dot.wait { background: var(--w); }
 
-/* ---------- layout & nav ---------- */
 .layout { display: block; }
 .side {
   position: sticky; top: var(--hh, 65px); z-index: 20;
@@ -186,7 +172,6 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px 12px 40px; 
 .sec-title { font-size: 20px; margin: 0 0 4px; outline: none; }
 .lede { color: var(--m); margin: 0 0 16px; max-width: 70ch; }
 
-/* ---------- cards & grid ---------- */
 .card { background: var(--p); border: 1px solid var(--b); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; min-width: 0; }
 .card.hl { border-color: var(--b2); background: linear-gradient(160deg, #1a1230 0%, var(--p) 60%); }
 .card > h2:first-child, .card > h3:first-child { margin-top: 0; }
@@ -222,7 +207,6 @@ p { margin: 0 0 10px; }
 .big { font-size: 30px; font-weight: 800; line-height: 1.1; }
 .tnum { font-variant-numeric: tabular-nums; }
 
-/* source line + errors */
 .src { color: var(--m); font-size: 12px; margin: 8px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .src a { color: var(--m); }
 .src-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--g); display: inline-block; }
@@ -240,7 +224,6 @@ p { margin: 0 0 10px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 }
 
-/* ---------- explain (What does this mean?) ---------- */
 .explain { margin-top: 8px; font-size: 13.5px; }
 .explain > summary {
   cursor: pointer; color: var(--v2); list-style: none; display: inline-flex; align-items: center; gap: 6px;
@@ -258,7 +241,6 @@ body:not(.pro) .p-only { display: none !important; }
 .linkbtn { background: none; border: 0; color: var(--v2); font: inherit; font-size: 13px; padding: 4px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; min-height: 28px; }
 .term { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: help; text-decoration: underline dotted var(--v2); text-underline-offset: 3px; }
 
-/* ---------- forms ---------- */
 label, .lbl { display: block; font-size: 13px; color: var(--m); margin-bottom: 4px; }
 input, select, textarea {
   width: 100%; background: var(--bg); color: var(--t); border: 1px solid var(--b2); border-radius: 8px;
@@ -284,7 +266,6 @@ legend { padding: 0 6px; color: var(--m); font-size: 13px; }
 .btn.sm { padding: 6px 12px; min-height: 36px; font-size: 13px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* segmented control (radio buttons styled as buttons) */
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--p2); border: 1px solid var(--b); border-radius: 10px; padding: 3px; }
 .seg label { margin: 0; position: relative; }
 .seg input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -299,7 +280,6 @@ legend { padding: 0 6px; color: var(--m); font-size: 13px; }
 button.chip { cursor: pointer; min-height: 34px; font: inherit; font-size: 13px; }
 button.chip:hover { border-color: var(--v); }
 
-/* ---------- tables ---------- */
 .tw { overflow-x: auto; border-radius: 8px; position: relative; }
 .tw:focus-visible { outline-offset: 0; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
@@ -318,7 +298,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .rangebar { width: 90px; height: 6px; background: var(--b); border-radius: 3px; position: relative; display: inline-block; vertical-align: middle; }
 .rangebar b { position: absolute; top: -3px; width: 4px; height: 12px; border-radius: 2px; background: var(--v2); transform: translateX(-2px); }
 
-/* ---------- charts ---------- */
 .chartbox { position: relative; height: 380px; border-radius: 10px; overflow: hidden; border: 1px solid var(--b); background: var(--bg); }
 .chartbox.sm { height: 300px; }
 .chartbox.xs { height: 220px; }
@@ -337,7 +316,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .iconbtn { width: var(--tap); height: var(--tap); display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--b2); background: var(--p2); color: var(--t); cursor: pointer; font: inherit; font-size: 18px; }
 .iconbtn:hover { border-color: var(--v); }
 
-/* ---------- verdict ---------- */
 .verdict { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border-left: 5px solid var(--v); padding: 4px 0 4px 14px; margin-bottom: 10px; }
 .verdict.buy { border-color: var(--g); }
 .verdict.sell { border-color: var(--r); }
@@ -364,7 +342,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .tfgrid b { display: block; font-size: 13px; }
 .levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
-/* ---------- signals ---------- */
 .sig { display: inline-flex; align-items: center; justify-content: center; min-width: 64px; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 13px; letter-spacing: 0.04em; font-stretch: 125%; }
 .sig.buy { background: #0f3d2b; color: #6ee7b7; border: 1px solid #10b981; }
 .sig.sell { background: #3b0d16; color: #fca5a5; border: 1px solid #ef4444; }
@@ -380,7 +357,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 @media (min-width: 820px) { .sigs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1280px) { .sigs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-/* ---------- test trades ---------- */
 .desk { display: grid; gap: 12px; }
 .desk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .desk-stats > div { display: flex; flex-direction: column; min-width: 0; }
@@ -417,8 +393,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 }
 @media (min-width: 1280px) { .poss { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-/* ---------- drawers: the order ticket, the checklist, the risk calculator, the glossary ----------
-   Bottom sheet on phones, side drawer from 700px. The title bar never scrolls away. */
 .drawer { padding: 0; margin: auto 0 0; width: 100%; max-width: 100%; max-height: 94vh; max-height: 94dvh; border-radius: 16px 16px 0 0; border-width: 1px 0 0; overflow: hidden; }
 .drawer[open] { display: flex; flex-direction: column; }
 .drawer header { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--b); }
@@ -435,7 +409,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
   @keyframes drawer-in { from { transform: translateY(24px); opacity: 0; } }
 }
 
-/* Order ticket. Summary and buy button never scroll away. */
 .ticket form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ticket footer { max-width: none; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--b2); background: var(--p2); color: var(--t); font-size: 13px; }
 .ticket footer .btn { width: 100%; font-size: 16px; min-height: 48px; }
@@ -456,7 +429,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .tk-sum b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .ticket footer p { margin: 0 0 8px; }
 
-/* ---------- fear & greed ---------- */
 .gauge-wrap { display: grid; gap: 16px; align-items: center; }
 .gauge { width: 100%; max-width: 380px; margin: 0 auto; display: block; }
 .gauge .needle { transform-origin: 200px 200px; }
@@ -470,7 +442,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .zones div.sel { outline: 2px solid var(--v2); }
 .tip { position: absolute; pointer-events: none; background: var(--p3); border: 1px solid var(--b2); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap; z-index: 5; box-shadow: 0 6px 20px #000a; }
 
-/* ---------- candle lesson ---------- */
 .lesson-candle { display: grid; gap: 14px; align-items: start; }
 .lesson-candle svg { width: 100%; max-width: 340px; height: auto; margin: 0 auto; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 .lesson-candle .handle { cursor: ns-resize; }
@@ -481,7 +452,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .ohlc-table div { background: var(--p2); border: 1px solid var(--b); border-radius: 8px; padding: 6px 10px; }
 .ohlc-table b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
 
-/* ---------- academy ---------- */
 .lessons { display: grid; gap: 10px; grid-template-columns: 1fr; }
 .lesson-card { text-align: left; background: var(--p); border: 1px solid var(--b); border-radius: var(--radius); padding: 12px 14px; color: var(--t); font: inherit; cursor: pointer; display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; }
 .lesson-card:hover { border-color: var(--v); }
@@ -504,7 +474,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .quiz .opt.wrong { background: #1d0b10; outline: 1px solid #7f1d1d; }
 .quiz .fb { font-size: 14px; margin: 6px 0 0; }
 
-/* ---------- checklist ---------- */
 .cl { list-style: none; padding: 0; margin: 0; }
 .cl li { border-bottom: 1px solid var(--b); }
 .cl li:last-child { border: 0; }
@@ -515,7 +484,6 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .cl .auto::before { content: '✓ '; }
 .cl .ctx { display: block; font-size: 13px; margin-top: 4px; }
 
-/* ---------- glossary ---------- */
 .gl { display: grid; gap: 10px; grid-template-columns: 1fr; }
 .gl article { background: var(--p); border: 1px solid var(--b); border-radius: var(--radius); padding: 12px 14px; }
 .gl article h2 { font-size: 15.5px; color: var(--v2); margin-bottom: 4px; }
@@ -527,12 +495,10 @@ dialog { background: var(--p); color: var(--t); border: 1px solid var(--b2); bor
 dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
 dialog h2 { color: var(--v2); }
 
-/* ---------- risk ladder ---------- */
 .ladder { position: relative; height: 220px; border-left: 2px solid var(--b2); margin: 10px 0 10px 8px; }
 .ladder .lv { position: absolute; left: 0; right: 0; border-top: 2px solid; font-size: 12.5px; padding: 2px 8px; }
 .ladder .zone { position: absolute; left: 0; width: 46px; opacity: 0.35; }
 
-/* ---------- welcome ---------- */
 .steps { display: grid; gap: 10px; grid-template-columns: 1fr; counter-reset: s; margin: 10px 0 0; padding: 0; list-style: none; }
 .steps li { background: var(--p2); border: 1px solid var(--b); border-radius: 10px; padding: 10px 12px 10px 46px; position: relative; font-size: 14px; }
 .steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--v); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
@@ -542,7 +508,6 @@ footer p { margin: 0 0 6px; }
 
 .toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--p3); border: 1px solid var(--v); color: var(--t); padding: 10px 16px; border-radius: 10px; z-index: 60; box-shadow: 0 10px 30px #000c; max-width: calc(100vw - 24px); font-size: 14px; }
 
-/* ---------- wider screens ---------- */
 @media (min-width: 560px) {
   .grid.stats { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -580,9 +545,8 @@ footer p { margin: 0 0 6px; }
     display: flex; flex-direction: column; border: 0; border-right: 1px solid var(--b);
     padding: 16px 10px; height: calc(100vh - var(--hh, 65px)); gap: 4px;
     overflow-y: auto;
-    padding-bottom: 80px; /* room for the docked .back button */
+    padding-bottom: 80px;
   }
-  /* Docked inside the side menu column: same width/inset as the menu links. */
   .back {
     left: calc(10px + env(safe-area-inset-left)); bottom: 16px; width: 200px;
     border-radius: 10px; padding: 8px 12px; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);

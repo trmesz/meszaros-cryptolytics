@@ -1,6 +1,3 @@
-/* Order ticket for a test trade: side drawer on wide screens, bottom sheet on phones.
-   Order of the form = order of the decision: coin, exits, then the amount that keeps the loss small. */
-
 import { $, esc, fmtUsd, fmtNum, fmtPct, chgHtml, usd, store, debounce, isNum, h } from './util.js';
 import { getTickers, cachedCoinList, srcLine, errorBox } from './data.js';
 import { coinField, normCoin, isBeginner, toast, term, go } from './ui.js';
@@ -9,9 +6,9 @@ import { checklistStatus, autoTick, onChecklist } from './pages/checklist.js';
 import { account, equity, buy, orderProblems, amountForRisk, pnlAt, qtyFor, openOn, toCents, lbl, EMOTIONS, IDEA_SOURCES } from './account.js';
 import { tr } from './i18n.js';
 
-const EXITS = { 3: [3, 6], 5: [5, 10], 10: [10, 20] }; // % below / above the current price
-const SHARES = [10, 25, 50, 100]; // % of the cash left
-const MAX_LOSS = 0.0205; // share of the account a stop may cost: 2 %, with room for rounding
+const EXITS = { 3: [3, 6], 5: [5, 10], 10: [10, 20] };
+const SHARES = [10, 25, 50, 100];
+const MAX_LOSS = 0.0205;
 
 let dlg = null, T = null, timer = null, seq = 0;
 
@@ -55,7 +52,6 @@ function build() {
   document.body.appendChild(dlg);
 
   $('#tClose').onclick = closeTicket;
-  // Both tools open above the ticket, which is still there when they close.
   $('#tRisk').onclick = () => go('risk', { coin: T.sym, en: T.price || '', sl: $('#tSl').value, tp: $('#tTp').value });
   $('#tCheck').onclick = () => {
     tickPlan();
@@ -64,7 +60,7 @@ function build() {
   onChecklist(renderCheck);
   dlg.addEventListener('close', () => clearInterval(timer));
   dlg.addEventListener('click', (e) => {
-    if (e.target === dlg) return closeTicket(); // backdrop
+    if (e.target === dlg) return closeTicket();
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.lv) T.lv = b.dataset.lv;
@@ -79,7 +75,6 @@ function build() {
     const sym = normCoin($('#tCoin').value);
     if (sym !== T.sym) setCoin(sym);
   };
-  // Load as soon as a known symbol is typed or picked; anything else waits until the field is left.
   $('#tCoin').addEventListener('input', debounce(() => dlg.open && cachedCoinList().includes(normCoin($('#tCoin').value)) && typed(), 350));
   $('#tCoin').addEventListener('change', typed);
   for (const id of ['#tSl', '#tTp'])
@@ -91,14 +86,10 @@ function build() {
     T.size = '';
     sync();
   });
-  dlg.addEventListener('input', () => ($('#tMsg').hidden = true)); // an old error must not outlive its correction
+  dlg.addEventListener('input', () => ($('#tMsg').hidden = true));
   $('form', dlg).addEventListener('submit', submit);
 }
 
-/**
- * @param {{sym?:string, sl?:number, tp?:number, amt?:number, source?:string}} o  Missing exits get −5 % / +10 %,
- *   a missing amount is sized to the risk % of the Risk calculator.
- */
 export function openTicket({ sym = focus().coin, sl = 0, tp = 0, amt = 0, source = '' } = {}) {
   if (!dlg) build();
   T = { sym: null, price: null, sig: sl ? { sl, tp } : null, lv: sl ? 'sig' : '5', size: amt > 0 ? '' : 'risk' };
@@ -127,8 +118,6 @@ function closeTicket() {
 }
 
 function setCoin(sym) {
-  // Levels belong to one coin: another coin starts again from the default exits.
-  // (Exits that came without a coin, from the Risk calculator, are kept for the first coin chosen.)
   if (T.sym) {
     T.sig = null;
     T.lv = '5';
@@ -154,11 +143,11 @@ async function loadQuote(quiet = false) {
     if (my !== seq) return;
     if (!t) throw new Error(tr('No price returned.', 'Aucun prix renvoyé.'));
     T.price = t.price;
-    setFocus({ coin: sym }); // the chart and the analysis follow the coin you are about to trade
+    setFocus({ coin: sym });
     el.innerHTML = `<p class="tk-price"><b>${usd(t.price)}</b> ${chgHtml(t.chg)} <span class="muted">24h</span></p>${srcLine('binance', t.ts)}`;
     if (!quiet) applyExits();
   } catch (e) {
-    if (my !== seq || quiet) return; // the price on screen keeps its own time; buying always fetches a fresh one
+    if (my !== seq || quiet) return;
     el.innerHTML = errorBox(e.message, 'tRetry');
   }
   sync();
@@ -175,7 +164,6 @@ function applyExits() {
   }
 }
 
-/** Recompute everything that depends on the fields: amount, hints, errors, summary, button. */
 function sync() {
   const { price } = T,
     sl = level('#tSl'),
@@ -211,10 +199,8 @@ function sync() {
   $('#tBuy').textContent = T.sym && amt > 0 ? tr(`Buy ${T.sym} for ${fmtUsd(amt)}`, `Acheter ${T.sym} pour ${fmtUsd(amt)}`) : tr('Buy', 'Acheter');
 }
 
-/** Profit (or loss, negative) of this order if it is sold at a price, fees included. */
 const resultAt = (amt, price, level) => pnlAt({ qty: qtyFor(amt, price), cost: amt }, level);
 
-/** What this ticket proves about the plan, for the checklist. */
 function tickPlan() {
   const amt = num('#tAmt'),
     sl = level('#tSl'),
@@ -261,7 +247,6 @@ function summary(amt, price, sl, tp) {
 async function submit(e) {
   e.preventDefault();
   const sym = normCoin($('#tCoin').value);
-  // Enter pressed in the coin field: load that coin, never buy with another coin's levels.
   if (sym !== T.sym) return setCoin(sym);
   const amt = num('#tAmt'),
     sl = level('#tSl'),

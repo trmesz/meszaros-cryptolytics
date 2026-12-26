@@ -1,6 +1,3 @@
-/* Standard technical indicators. Every function returns an array aligned to the input,
-   with null where there is not yet enough history (no guessing at the start). */
-
 export function sma(a, n) {
   const out = new Array(a.length).fill(null);
   let s = 0;
@@ -12,7 +9,6 @@ export function sma(a, n) {
   return out;
 }
 
-/** EMA seeded with the SMA of the first n values (the common convention). */
 export function ema(a, n) {
   const out = new Array(a.length).fill(null);
   const start = a.findIndex((v) => v != null);
@@ -29,7 +25,6 @@ export function ema(a, n) {
   return out;
 }
 
-/** RSI with Wilder smoothing. */
 export function rsi(c, n = 14) {
   const out = new Array(c.length).fill(null);
   if (c.length <= n) return out;
@@ -88,7 +83,6 @@ export function bollinger(c, n = 20, mult = 2) {
   return { mid, upper, lower, pctB, width };
 }
 
-/** Average True Range, Wilder smoothing. k = [{h,l,c}] */
 export function atr(k, n = 14) {
   const out = new Array(k.length).fill(null);
   if (k.length <= n) return out;

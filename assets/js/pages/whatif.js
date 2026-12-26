@@ -1,5 +1,3 @@
-/* Coin space, part 3: "What if" simulator for the coin on the chart: replay a past trade (or regular buying) on real Binance candles. */
-
 import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, fmtDate, fmtDateTime, chgHtml, usd, isNum } from '../util.js';
 import { getKlinesRange, srcLine, errorBox } from '../data.js';
 import { explain, explainText, term } from '../ui.js';
@@ -97,7 +95,6 @@ export const whatif = {
 };
 
 let shown = '';
-/** Another coin on the chart: a replay of the previous one would be misleading, so it goes away. */
 function follow() {
   const { coin } = focus();
   if (coin === shown) return;
@@ -129,7 +126,7 @@ async function run() {
   $('#wGo').disabled = true;
   try {
     const k = await getKlinesRange(coin, iv, start, end, 8);
-    if (coin !== focus().coin) return; // changed while loading
+    if (coin !== focus().coin) return;
     if (!k.length) throw new Error(tr(`Binance has no ${coin}/USDT candles in that period. The coin may not have been listed yet.`, `Binance n’a aucune bougie ${coin}/USDT sur cette période. La crypto n’était peut-être pas encore cotée.`));
     const fetched = Date.now();
     const lateStart = k[0].t - start > 2 * 864e5;
@@ -303,7 +300,6 @@ function renderDca(coin, iv, k, start, end, fetched, lateStart) {
   const lastK = k[k.length - 1];
   const final = qty * lastK.c * (1 - FEE);
   const avgPrice = (invested * (1 - FEE)) / qty;
-  // Lump-sum comparison: same total, all at the start.
   const lumpQty = (invested * (1 - FEE)) / k[0].o;
   const lump = lumpQty * lastK.c * (1 - FEE);
   let worst = { gap: 0 };

@@ -1,5 +1,3 @@
-/* Fear & Greed: gauge, explanation, 30-day history, beginner guidance. Data: alternative.me */
-
 import { $, esc, fmtNum, fmtDate } from '../util.js';
 import { getFearGreed, srcLine, errorBox } from '../data.js';
 import { explainText, term } from '../ui.js';
@@ -13,7 +11,6 @@ export const ZONES = [
   { max: 100, id: 'xgreed', name: tr('Extreme greed', 'Avidité extrême'), color: '#1fbf4a' },
 ];
 
-/** alternative.me's own label, translated when the site is in French. */
 const LABELS_FR = { 'Extreme Fear': 'Peur extrême', Fear: 'Peur', Neutral: 'Neutre', Greed: 'Avidité', 'Extreme Greed': 'Avidité extrême' };
 export const fngLabel = (l) => tr(l, LABELS_FR[l] || l);
 

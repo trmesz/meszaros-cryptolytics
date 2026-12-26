@@ -1,5 +1,3 @@
-// Optional zero-dependency static server for local use / as a Cloudflare Tunnel origin.
-// Usage: node serve.mjs [port]   (default 8080, binds to 127.0.0.1 only)
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';

@@ -1,5 +1,3 @@
-/* Glossaire en français. Mêmes clés que assets/js/glossary.js (les « tags » viennent du fichier anglais). */
-
 export const GLOSSARY_FR = {
   price: {
     term: 'Prix',

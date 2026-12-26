@@ -1,4 +1,3 @@
-/* Practice account rules: node --test tests/account.test.mjs   (no network: Binance is stubbed) */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,7 +7,7 @@ define('localStorage', { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => 
 define('navigator', { language: 'en-US' });
 
 let price = 100;
-let onPrice = null; // runs while a price request is in flight
+let onPrice = null;
 define('fetch', async (url) => {
   const u = String(url);
   let body;

@@ -1,5 +1,3 @@
-/* Thin wrapper around TradingView Lightweight Charts (vendored locally) + plain-English candle text. */
-
 import * as LWC from '../../vendor/lightweight-charts/lightweight-charts.standalone.production.mjs';
 import { fmtPrice, fmtPct, fmtNum, fmtTime, TF, isNum } from './util.js';
 import { tr, LOCALE } from './i18n.js';
@@ -22,7 +20,6 @@ export const COLORS = {
 const pad = (n) => String(n).padStart(2, '0');
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(LOCALE, { month: 'short' }).format(new Date(2020, i, 1)).replace('.', ''));
 
-/** Axis labels in the viewer's local time zone (chart data is UTC seconds). */
 function tickMark(time, type) {
   const d = new Date(time * 1000);
   switch (type) {
@@ -42,14 +39,12 @@ function crossTime(time) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Price precision suited to the coin's price level. */
 export function priceFormatFor(p) {
   let dec;
   if (!isNum(p) || p >= 100) dec = 2;
   else if (p >= 1) dec = 4;
   else dec = Math.min(10, Math.max(4, 3 - Math.floor(Math.log10(p))));
   const nf = new Intl.NumberFormat('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  // Custom formatter so the price axis shows thousands separators (60,545.77).
   return { type: 'custom', precision: dec, minMove: 1 / 10 ** dec, formatter: (v) => nf.format(v) };
 }
 
@@ -89,7 +84,6 @@ function merge(a, b) {
 
 export const toSec = (ms) => Math.floor(ms / 1000);
 
-/** Map an indicator array (aligned to candles) to LWC line data, skipping nulls. */
 export function lineData(k, arr) {
   const out = [];
   for (let i = 0; i < k.length; i++) if (arr[i] != null) out.push({ time: toSec(k[i].t), value: arr[i] });
@@ -104,13 +98,6 @@ export function volumeData(k) {
   return k.map((x) => ({ time: toSec(x.t), value: x.v, color: x.c >= x.o ? 'rgba(52,211,153,.35)' : 'rgba(248,113,113,.35)' }));
 }
 
-/* ---------------- plain-English candle description ---------------- */
-
-/**
- * @param {{o,h,l,c,v?,qv?,t?,ct?,closed?}} k candle
- * @param {string} tf timeframe key, or a free phrase like "in this period"
- * @param {{avgVol?:number, base?:string}} ctx
- */
 export function candleStory(k, tf, ctx = {}) {
   const the = TF[tf] ? TF[tf].the : tf || tr('in this period', 'sur cette période');
   const chg = k.o ? ((k.c - k.o) / k.o) * 100 : 0;

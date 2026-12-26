@@ -1,5 +1,3 @@
-/* Académie : traduction française des leçons (même structure que pages/academy.js). */
-
 import { term } from '../ui.js';
 
 export const LESSONS_FR = [

@@ -1,11 +1,7 @@
-/* Rules-based technical analysis. Deterministic, transparent, no probabilities.
-   Uses CLOSED candles only, so the result does not flicker with the live candle. */
-
 import { ema, rsi, macd, bollinger, atr, sma } from './indicators.js';
 import { tr, tfShort } from './i18n.js';
 
 export const HIGHER = { '15m': '1h', '1h': '4h', '4h': '1d', '1d': '1w', '1w': null };
-/** ATR% above which a timeframe counts as "very volatile" (rough, fixed thresholds). */
 export const HIGH_VOL = { '15m': 1.2, '1h': 2.5, '4h': 4, '1d': 7, '1w': 15 };
 
 export const RULEBOOK = [
@@ -98,7 +94,6 @@ export function analyzeCandles(all, tf) {
 
 const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 
-/** Final verdict for one timeframe given the higher-timeframe result (may be null). */
 export function verdict(r, higher) {
   const reasons = [];
   let dir = 0;
@@ -124,7 +119,6 @@ export function levels(r, dir) {
   return { entry: L, watchUp: r.swingHigh, watchDown: r.swingLow, R };
 }
 
-/** The same 7 checks evaluated at any candle index i (used for the history replay and the scanner). */
 export function rawAt(s, i) {
   const c = s.c;
   if (i < 1 || s.e50[i] == null || s.e20[i] == null || s.macd.hist[i] == null || s.macd.hist[i - 1] == null || s.rsi[i] == null || s.bb.pctB[i] == null) return null;
@@ -136,13 +130,6 @@ export function rawAt(s, i) {
   return { score, tot: ok.length, ratio, dir: ratio >= 0.8 ? 1 : ratio <= 0.2 ? -1 : 0 };
 }
 
-/**
- * Track record: replay every past BUY (dir 1) or SELL (dir -1) signal of these rules on this coin (same timeframe, closed candles).
- * Entry = close of the signal candle, stop = 1.5 ATR against the signal, target = 1.5R in its favour.
- * For SELL this measures whether price really fell to the target before rising to the stop.
- * If stop and target fall inside the same later candle, the stop counts (cautious). Fees: 0.1% per side.
- * The higher-timeframe filter is not applied in the replay (stated in the UI). Trades never overlap.
- */
 export function trackRecord(r, dir = 1, fee = 0.001) {
   const k = r.k,
     s = r.series,

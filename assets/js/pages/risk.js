@@ -1,5 +1,3 @@
-/* Risk calculator, a side panel: position size from the stop-loss, fees included, with plain explanations. */
-
 import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, store, isNum } from '../util.js';
 import { getPrice, srcLine } from '../data.js';
 import { explain, coinField, normCoin, term } from '../ui.js';
@@ -61,7 +59,7 @@ export const risk = {
       calc();
     };
     $('#rEx').onclick = () => {
-      $('#rCoin').value = ''; // made-up prices: they belong to no coin
+      $('#rCoin').value = '';
       $('#rBal').value = 1000;
       $('#rPct').value = 1;
       $('#rEn').value = 100;
@@ -85,7 +83,6 @@ export const risk = {
     if (!$('#rCoin').value && !$('#rEn').value) $('#rCoin').value = focus().coin;
     if (p.coin) $('#rCoin').value = normCoin(p.coin);
     if (p.en || p.sl) {
-      // A whole plan: a level it does not have must not be left over from the previous one.
       for (const [id, v] of [['#rEn', p.en], ['#rSl', p.sl], ['#rTp', p.tp]]) $(id).value = +v ? +(+v).toPrecision(8) : '';
       history.replaceState(null, '', '#/risk');
       calc();
@@ -118,14 +115,14 @@ async function live() {
 export function sizeTrade({ bal, pct, en, sl, tp, fee }) {
   const f = (fee || 0) / 100;
   const riskAmt = (bal * pct) / 100;
-  const lossPerUnit = en - sl + f * (en + sl); // price loss + both fees
+  const lossPerUnit = en - sl + f * (en + sl);
   const qty = riskAmt / lossPerUnit;
   const cost = qty * en;
   const out = { riskAmt, qty, cost, stopPct: ((en - sl) / en) * 100, lossPerUnit };
   if (tp > en) {
     out.gain = qty * (tp - en - f * (en + tp));
     out.rr = out.gain / riskAmt;
-    out.be = riskAmt / (riskAmt + out.gain); // break-even win rate (fees included)
+    out.be = riskAmt / (riskAmt + out.gain);
     out.tpPct = ((tp - en) / en) * 100;
   }
   return out;

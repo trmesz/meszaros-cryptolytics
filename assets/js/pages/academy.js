@@ -1,5 +1,3 @@
-/* Beginner academy: short lessons + quizzes, progress saved locally. */
-
 import { $, esc, store } from '../util.js';
 import { term } from '../ui.js';
 import { FR, tr, frType } from '../i18n.js';
@@ -164,7 +162,6 @@ const L_EN = [
   },
 ];
 
-// French: same structure, French text (French typography applied).
 const frLesson = (l) => ({ ...l, title: frType(l.title), body: frType(l.body), quiz: l.quiz.map((q) => ({ ...q, q: frType(q.q), a: q.a.map(frType), why: frType(q.why) })) });
 const L = FR ? LESSONS_FR.map(frLesson) : L_EN;
 export const LESSONS = L;

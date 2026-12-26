@@ -1,5 +1,3 @@
-/* Coin space, part 2: rules-based BUY / SELL / WAIT scenario for the coin and timeframe on the chart, explained. */
-
 import { $, esc, fmtPrice, fmtPct, fmtNum, fmtDateTime, TF, TF_LIST, isNum } from '../util.js';
 import { getKlines, srcLine, errorBox } from '../data.js';
 import { explain, explainText, term } from '../ui.js';
@@ -12,7 +10,7 @@ import { analyzeCandles, verdict, levels, HIGHER, HIGH_VOL, RULEBOOK } from '../
 import { LWC, makeChart, COLORS, candleData, lineData, priceFormatFor, toSec } from '../chartkit.js';
 import { tr, tfShort } from '../i18n.js';
 
-const STALE = 5 * 60e3; // an analysis older than this is redone when you come back
+const STALE = 5 * 60e3;
 let root, coin, tf, chart = null, last = null, verdictNow = null, chartOpen = false, reqId = 0;
 
 export const analysis = {
@@ -44,7 +42,6 @@ export const analysis = {
   },
 };
 
-/** Analyse the coin and timeframe of the whole site. All timeframes are loaded at once, so changing it is instant. */
 function follow() {
   const f = focus();
   if (root.hidden || (last?.coin === f.coin && f.tf === tf)) return;
@@ -53,13 +50,11 @@ function follow() {
   else run();
 }
 
-/** Open the ticket, with the plan of the BUY scenario when there is one. */
 function testTrade() {
   const { dir, lv } = verdictNow || {};
   openTicket(dir > 0 ? { sym: coin, sl: lv.stop, tp: lv.t1, source: 'Analysis page scenario' } : { sym: coin });
 }
 
-/** The verdict in one line, right under the coin picker. */
 function renderStrip(r) {
   const { dir } = verdictNow,
     c = dir > 0 ? 'buy' : dir < 0 ? 'sell' : 'wait';
@@ -75,7 +70,7 @@ function renderHeld() {
   const el = $('#cHeld');
   if (!el || !verdictNow) return;
   const html = heldHtml(coin, verdictNow.dir);
-  if (el.contains(document.activeElement) && html) return; // refreshed every 30 s: never under the keyboard focus
+  if (el.contains(document.activeElement) && html) return;
   el.innerHTML = html;
   el.hidden = !html;
 }
@@ -93,7 +88,7 @@ async function run() {
     TF_LIST.forEach((t, i) => (res[t] = analyzeCandles(sets[i], t)));
     last = { coin, res, fetched: Date.now() };
     render(res);
-    autoTick({ htf: true }); // the verdict shows every timeframe, daily included
+    autoTick({ htf: true });
   } catch (e) {
     if (my !== reqId) return;
     out.innerHTML = `<div class="card">${errorBox(e.code === 400 ? tr(`${coin} is not traded against USDT on Binance.`, `${coin} n’est pas échangé contre l’USDT sur Binance.`) : e.message, 'aRetry')}</div>`;
@@ -143,7 +138,6 @@ function render(res) {
     })
     .join('');
 
-  // indicator cards
   const rsiRead =
     r.rsi >= 70
       ? tr('Overbought: price rose a lot, fast. Not a sell signal by itself, but a bad moment to chase.', 'Suracheté : le prix a beaucoup monté, vite. Ce n’est pas un signal de vente à lui seul, mais un mauvais moment pour courir après.')

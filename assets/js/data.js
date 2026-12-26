@@ -1,7 +1,3 @@
-/* All network access lives here. Every call records success/failure per source so the UI
-   can always say where a number came from and when it was fetched. Nothing is ever invented:
-   if a source fails, callers receive an error and must show it. */
-
 import { store, esc, fmtTime, ago } from './util.js';
 import { tr, LOCALE } from './i18n.js';
 
@@ -82,17 +78,14 @@ async function getJSON(src, url, { timeout = 15000 } = {}) {
   }
 }
 
-/* ---------------- Binance ---------------- */
-
 export const STABLES = new Set([
   'USDC', 'FDUSD', 'TUSD', 'BUSD', 'DAI', 'USDP', 'PAX', 'UST', 'USTC', 'USDD', 'EUR', 'GBP', 'AEUR', 'EURI',
   'XUSD', 'USD1', 'BFUSD', 'RLUSD', 'PYUSD', 'USDE', 'PAXG', 'XAUT', 'SUSD', 'GUSD', 'USDS', 'U', 'RWUSD',
 ]);
 
-let universe = null; // { ts, list:[{base,pair,price,chg,qv,stable}] }
+let universe = null;
 let universePromise = null;
 
-/** Every USDT trading pair currently active on Binance, sorted by 24h dollar volume. */
 export async function getUniverse(force = false) {
   if (!force && universe && Date.now() - universe.ts < 10 * 60e3) return universe;
   if (universePromise) return universePromise;
@@ -108,7 +101,6 @@ export async function getUniverse(force = false) {
             p = +x.lastPrice,
             hi = +x.highPrice,
             lo = +x.lowPrice;
-          // Stablecoins by name, or by behaviour: priced ~$1 with almost no movement (catches new ones like RWUSD).
           const pegged = p > 0.97 && p < 1.03 && hi > 0 && (hi - lo) / p < 0.01;
           return { base, pair: x.symbol, price: p, chg: o ? ((p - o) / o) * 100 : null, qv: +x.quoteVolume, stable: STABLES.has(base) || pegged };
         })
@@ -125,7 +117,6 @@ export async function getUniverse(force = false) {
   return universePromise;
 }
 
-/** Coin names known from a previous load this session (for instant datalist), or a minimal default. */
 export function cachedCoinList() {
   try {
     const v = JSON.parse(sessionStorage.getItem('cl_universe'));
@@ -134,9 +125,6 @@ export function cachedCoinList() {
   return ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK', 'DOT', 'TRX', 'LTC'];
 }
 
-/** Binance answers unknown symbols with HTTP 400 *without* CORS headers, which the browser reports as a
-    network failure. So check the symbol against Binance's own list first and give an accurate message.
-    If the list itself is unavailable, skip the check and let the real request report what happens. */
 async function assertCoins(bases) {
   let u;
   try {
@@ -149,11 +137,9 @@ async function assertCoins(bases) {
   if (bad.length) throw new SourceError('binance', tr(`${bad.join(', ')} is not traded against USDT on Binance (or the symbol is misspelled).`, `${bad.join(', ')} n’est pas échangé contre l’USDT sur Binance (ou le symbole est mal orthographié).`), 400);
 }
 
-/** Full 24h tickers for specific coins (e.g. BTC, ETH). Returns map base -> ticker. */
 export async function getTickers(bases) {
   let list = [...new Set(bases)];
   if (list.length > 1) {
-    // Drop unknown/delisted symbols so one bad coin does not block the others.
     try {
       const known = new Set((await getUniverse()).list.map((x) => x.base));
       const kept = list.filter((b) => known.has(b));
@@ -183,14 +169,12 @@ export async function getTickers(bases) {
   return out;
 }
 
-/** One fresh price (used for paper-trade fills). */
 export async function getPrice(base) {
   await assertCoins([base]);
   const x = await getJSON('binance', `${BINANCE}/ticker/price?symbol=${encodeURIComponent(base + 'USDT')}`);
   return { price: +x.price, ts: Date.now() };
 }
 
-/** Candles. Each: t (open time ms), o,h,l,c, v (coin volume), qv (USDT volume), ct (close time), closed. */
 export async function getKlines(base, interval, { limit = 500, startTime, endTime } = {}) {
   await assertCoins([base]);
   let u = `${BINANCE}/klines?symbol=${encodeURIComponent(base + 'USDT')}&interval=${interval}&limit=${limit}`;
@@ -201,7 +185,6 @@ export async function getKlines(base, interval, { limit = 500, startTime, endTim
   return raw.map((x) => ({ t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[5], ct: x[6], qv: +x[7], closed: x[6] < now }));
 }
 
-/** Candles over a long range, paginated (max `maxReq` requests of 1000). */
 export async function getKlinesRange(base, interval, startTime, endTime, maxReq = 6) {
   const all = [];
   let from = startTime;
@@ -216,10 +199,6 @@ export async function getKlinesRange(base, interval, startTime, endTime, maxReq 
   return all;
 }
 
-/* ---------------- CoinGecko ---------------- */
-
-/** Global market data. CoinGecko's free API is rate-limited, so we cache the real response for
-    3 minutes and always report the real time it was fetched. */
 export async function getGlobal({ force = false } = {}) {
   const cached = store.get('cg_global');
   if (!force && cached && Date.now() - cached.fetched < 3 * 60e3) return { ...cached, fromCache: true };
@@ -240,13 +219,10 @@ export async function getGlobal({ force = false } = {}) {
     store.set('cg_global', out);
     return out;
   } catch (e) {
-    // A real earlier response (clearly labelled with its age) is better than nothing, but only if recent.
     if (cached && Date.now() - cached.fetched < 60 * 60e3) return { ...cached, fromCache: true, staleError: e.message };
     throw e;
   }
 }
-
-/* ---------------- alternative.me Fear & Greed ---------------- */
 
 export async function getFearGreed(limit = 31) {
   const j = await getJSON('fng', `${FNG}?limit=${limit}`);
@@ -261,18 +237,14 @@ export async function getFearGreed(limit = 31) {
     mark('fng', false, msg);
     throw new SourceError('fng', msg);
   }
-  return { fetched: Date.now(), rows }; // rows[0] = latest
+  return { fetched: Date.now(), rows };
 }
 
-/* ---------------- UI helpers for sources ---------------- */
-
-/** "Source: Binance · updated 14:02:11" line. */
 export function srcLine(src, ts, extra = '') {
   const s = SOURCES[src];
   return `<p class="src"><span class="src-dot ok" aria-hidden="true"></span>${tr('Source:', 'Source :')} <a href="${s.url}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>${extra ? ' · ' + extra : ''} · ${tr('updated', 'mis à jour à')} <time datetime="${new Date(ts).toISOString()}" title="${new Date(ts).toLocaleString(LOCALE)}">${fmtTime(ts)}</time></p>`;
 }
 
-/** Clear failure box with retry button. */
 export function errorBox(msg, retryId = '') {
   return `<div class="err" role="alert"><p><strong>${tr('Live data unavailable.', 'Données en direct indisponibles.')}</strong> ${esc(msg)}</p><p class="note">${tr(
     'Nothing is shown in its place: this app never displays made-up or placeholder figures.',
