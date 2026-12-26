@@ -84,7 +84,7 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
   border-bottom: 1px solid var(--b);
 }
 .logo { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; letter-spacing: 0.01em; color: var(--t); text-decoration: none; margin-right: auto; min-height: var(--tap); }
-/* Return to the main site: bottom-left corner. Phones/tablets: floating pill.
+/* Return to the main site: bottom-left corner. Phones/tablets: at the end of the page (see below).
    Desktop (>=1024px): docked at the foot of the side menu column (see wider-screens block). */
 .back {
   position: fixed; z-index: 25;
@@ -102,8 +102,18 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
 .back:hover { border-color: var(--v2); background: linear-gradient(160deg, #24184a 0%, var(--p3) 70%); box-shadow: 0 0 0 4px rgba(182, 156, 255, 0.24), 0 8px 24px #000a; }
 .back:hover svg { transform: translateX(-3px); }
 @media (prefers-reduced-motion: reduce) { .back, .back svg { transition: none; } .back:hover svg { transform: none; } }
-/* Keep the floating pill from covering the last footer lines. */
-@media (max-width: 1023px) { footer { padding-bottom: 76px; } }
+/* Phones/tablets: the button waits at the bottom-left end of the page, in room kept under the footer,
+   so it never covers text while scrolling. */
+@media (max-width: 1023px) {
+  body { position: relative; }
+  .back { position: absolute; }
+  body > footer { padding-bottom: 76px; }
+}
+/* Phones: arrow only. */
+@media (max-width: 760px) {
+  .back { width: var(--tap); padding: 0; justify-content: center; }
+  .back b { display: none; }
+}
 .logo small { color: var(--m); font-weight: 500; font-size: 12px; display: none; }
 .mode {
   display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap);
