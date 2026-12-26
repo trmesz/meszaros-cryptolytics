@@ -5,6 +5,7 @@ import { getUniverse, getTickers, getGlobal, getFearGreed, srcLine, errorBox } f
 import { explain, explainText, term } from '../ui.js';
 import { tr } from '../i18n.js';
 import { fngZone, fngLabel } from './feargreed.js';
+import { autoTick } from './checklist.js';
 
 const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']); // wrapped duplicates of BTC/ETH
 let root, timer, topBases = [], tick = {}, tickTs = 0, sortKey = 'qv', sortDir = -1, filter = '';
@@ -22,8 +23,8 @@ export const home = {
         )}</p>
         <ol class="steps">
           <li>${tr('<b>Learn the basics.</b> 12 short lessons with quizzes.', '<b>Apprenez les bases.</b> 12 leçons courtes avec quiz.')}<br><button class="btn sm" data-go="academy">${tr('Open the Academy', 'Ouvrir l’Académie')}</button></li>
-          <li>${tr('<b>Look, don’t touch.</b> Read candles and the market mood.', '<b>Regardez sans toucher.</b> Lisez les bougies et l’humeur du marché.')}<br><button class="btn sm alt" data-go="chart">${tr('Open charts', 'Ouvrir les graphiques')}</button></li>
-          <li>${tr('<b>Practise with fake money.</b> Paper trading at real prices.', '<b>Entraînez-vous avec de l’argent fictif.</b> Trading fictif aux prix réels.')}<br><button class="btn sm alt" data-go="checklist">${tr('Daily checklist first', 'D’abord la check-list du jour')}</button></li>
+          <li>${tr('<b>Look, don’t touch.</b> Read candles and the market mood.', '<b>Regardez sans toucher.</b> Lisez les bougies et l’humeur du marché.')}<br><button class="btn sm alt" data-go="chart">${tr('Analyse a coin', 'Analyser une crypto')}</button></li>
+          <li>${tr('<b>Practise with fake money.</b> Paper trading at real prices.', '<b>Entraînez-vous avec de l’argent fictif.</b> Trading fictif aux prix réels.')}<br><button class="btn sm alt" data-go="signals">${tr('Make a test trade', 'Faire un test trade')}</button></li>
         </ol>
       </div>
       <div class="card" id="summary" aria-live="polite"><h2>${tr('Today in plain words', 'Aujourd’hui, en mots simples')}</h2><div class="loading">${tr('Loading live market data…', 'Chargement des données de marché…')}</div></div>
@@ -32,8 +33,8 @@ export const home = {
         <div class="flex"><h2 style="margin:0">${tr('Top coins by trading volume', 'Cryptos les plus échangées')}</h2><span class="spacer"></span>
           <div style="min-width:160px;flex:0 1 220px"><label for="hFilter" class="sr-only">${tr('Filter coins', 'Filtrer les cryptos')}</label><input id="hFilter" type="search" placeholder="${tr('Filter, e.g. SOL', 'Filtrer, par ex. SOL')}" autocomplete="off"></div></div>
         <p class="sub">${tr(
-          'The 20 most traded coins on Binance against USDT over the last 24 hours (stablecoins left out). Select a coin to open its chart.',
-          'Les 20 cryptos les plus échangées sur Binance contre l’USDT sur les dernières 24 heures (stablecoins exclus). Choisissez une crypto pour ouvrir son graphique.'
+          'The 20 most traded coins on Binance against USDT over the last 24 hours (stablecoins left out). Select a coin to analyse it.',
+          'Les 20 cryptos les plus échangées sur Binance contre l’USDT sur les dernières 24 heures (stablecoins exclus). Choisissez une crypto pour l’analyser.'
         )}</p>
         <p><button class="btn sm" type="button" data-go="signals">${tr('See explicit BUY / SELL signals for the top 50 coins →', 'Voir les signaux ACHETER / VENDRE des 50 premières cryptos →')}</button></p>
         <div class="tw" role="region" aria-label="${tr('Top coins table', 'Tableau des principales cryptos')}" tabindex="0"><table id="topTbl"><thead><tr>
@@ -100,6 +101,7 @@ async function loadTickers(forceUniverse = false) {
     tick = await getTickers(topBases);
     tickTs = Date.now();
     tickErr = '';
+    if (tick.BTC && !document.hidden) autoTick({ btc: true });
   } catch (e) {
     tickErr = e.message;
   }
@@ -124,6 +126,7 @@ async function loadFng() {
   try {
     fng = await getFearGreed(2);
     fngErr = '';
+    if (!document.hidden) autoTick({ mood: true });
   } catch (e) {
     fng = null;
     fngErr = e.message;
@@ -248,7 +251,7 @@ function renderStats() {
         `<span style="color:${z.color}">${r.value}</span> <small class="muted">/ 100</small>`,
         `${esc(fngLabel(r.label))}${prev ? tr(` · yesterday ${prev.value}`, ` · hier ${prev.value}`) : ''}`,
         srcLine('fng', fng.fetched, tr('value for ', 'valeur du ') + fmtDate(r.ts)),
-        explain('fng', esc(z.short)) + `<button class="linkbtn" data-go="feargreed">${tr('Open the full gauge and 30-day history →', 'Voir la jauge complète et l’historique sur 30 jours →')}</button>`
+        explain('fng', esc(z.short)) + `<button class="linkbtn" data-go="feargreed">${tr('Full gauge and 30-day history ↓', 'Jauge complète et historique sur 30 jours ↓')}</button>`
       )
     );
   } else if (fngErr) out.push(`<div class="stat"><span class="k">${fgTitle}</span>${errorBox(fngErr, 'retryFng')}</div>`);

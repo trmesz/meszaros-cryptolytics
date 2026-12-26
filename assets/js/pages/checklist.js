@@ -1,4 +1,6 @@
-/* Daily pre-trade checklist with live market context. Resets every day. */
+/* Daily pre-trade checklist with live market context, a side panel. Resets every day.
+   What the site can see for itself (market looked at, coin analysed, trade planned) is ticked by autoTick();
+   the questions about you stay yours to answer. */
 
 import { $, esc, fmtPrice, fmtPct, chgHtml, usd, store, todayKey, fmtDate } from '../util.js';
 import { getFearGreed, getKlines, srcLine } from '../data.js';
@@ -23,8 +25,32 @@ export const ITEMS = [
 
 function state() {
   const s = store.get('checklist', null);
-  if (!s || s.date !== todayKey()) return { date: todayKey(), checked: {} };
-  return s;
+  if (!s || s.date !== todayKey()) return { date: todayKey(), checked: {}, hand: {} };
+  return { hand: {}, ...s };
+}
+
+const listeners = new Set();
+/** Called after every change of the checklist, wherever it came from. */
+export const onChecklist = (fn) => listeners.add(fn);
+
+function save(s) {
+  store.set('checklist', s);
+  const days = store.get('checklistDays', []);
+  if (ITEMS.every((i) => s.checked[i.id]) && !days.includes(todayKey())) store.set('checklistDays', [...days, todayKey()].slice(-400));
+  if (root) {
+    renderList();
+    update();
+  }
+  listeners.forEach((fn) => fn());
+}
+
+/** Items the site can verify, e.g. { plan: true, size: false }. An item you set by hand is never changed. */
+export function autoTick(items) {
+  const s = state();
+  const news = Object.entries(items).filter(([id, ok]) => !s.hand[id] && !!s.checked[id] !== ok);
+  if (!news.length) return;
+  for (const [id, ok] of news) s.checked[id] = ok;
+  save(s);
 }
 
 export function checklistStatus() {
@@ -40,7 +66,7 @@ export const checklist = {
     $('.body', root).innerHTML = `
       <div class="grid two wide-left">
         <div class="card"><div class="flex"><h2 style="margin:0">${tr(`Before any trade, today (${esc(fmtDate(Date.now()))})`, `Avant tout trade, aujourd’hui (${esc(fmtDate(Date.now()))})`)}</h2></div>
-          <p class="sub">${tr('Tick each item honestly. It resets every day. If you cannot tick one, that is your answer: do not trade today.', 'Cochez chaque point honnêtement. La liste se remet à zéro chaque jour. Si vous ne pouvez pas en cocher un, vous avez votre réponse : ne tradez pas aujourd’hui.')}</p>
+          <p class="sub">${tr('What you do on this site ticks itself. Answer the rest honestly. It resets every day. If you cannot tick one, that is your answer: do not trade today.', 'Ce que vous faites sur ce site se coche tout seul. Répondez honnêtement au reste. La liste se remet à zéro chaque jour. Si vous ne pouvez pas en cocher un, vous avez votre réponse : ne tradez pas aujourd’hui.')}</p>
           <div class="progress" aria-hidden="true"><b id="clBar" style="width:0"></b></div>
           <p id="clCount" class="note" role="status"></p>
           <ul class="cl" id="clList"></ul>
@@ -55,19 +81,19 @@ export const checklist = {
       if (!e.target.matches('input[type=checkbox]')) return;
       const s = state();
       s.checked[e.target.value] = e.target.checked;
-      store.set('checklist', s);
-      update();
+      s.hand[e.target.value] = true;
+      save(s);
+      $(`#clList input[value="${e.target.value}"]`).focus(); // the list was redrawn
     });
     $('#clReset').onclick = () => {
-      store.set('checklist', { date: todayKey(), checked: {} });
-      renderList();
-      update();
+      save({ date: todayKey(), checked: {}, hand: Object.fromEntries(ITEMS.map((i) => [i.id, true])) });
     };
     renderList();
     update();
   },
   show() {
-    if (state().date !== store.get('checklist', {}).date) renderList();
+    renderList(); // a new day may have started since
+    update();
     loadCtx();
   },
 };
@@ -75,7 +101,7 @@ export const checklist = {
 function renderList() {
   const s = state();
   $('#clList').innerHTML = ITEMS.map(
-    (i) => `<li><label><input type="checkbox" value="${i.id}"${s.checked[i.id] ? ' checked' : ''}><span>${esc(i.t)}<span class="why">${esc(i.why)} ${term(i.k, tr('Learn more', 'En savoir plus'))}${
+    (i) => `<li><label><input type="checkbox" value="${i.id}"${s.checked[i.id] ? ' checked' : ''}><span>${esc(i.t)}${s.checked[i.id] && !s.hand[i.id] ? ` <span class="auto">${tr('ticked for you', 'coché pour vous')}</span>` : ''}<span class="why">${esc(i.why)} ${term(i.k, tr('Learn more', 'En savoir plus'))}${
       i.link ? ` · <a href="#/${i.link}">${tr('Open the risk calculator', 'Ouvrir le calculateur de risque')}</a>` : ''
     }</span>${i.ctx ? `<span class="ctx" id="ctx-${i.ctx}"></span>` : ''}</span></label></li>`
   ).join('');
@@ -86,17 +112,12 @@ function update() {
   const { done, total } = checklistStatus();
   $('#clBar').style.width = (done / total) * 100 + '%';
   $('#clCount').textContent = tr(`${done} of ${total} checked.`, `${done} sur ${total} cochés.`);
-  const days = store.get('checklistDays', []);
-  if (done === total && !days.includes(todayKey())) {
-    days.push(todayKey());
-    store.set('checklistDays', days.slice(-400));
-  }
   $('#clResult').innerHTML =
     done === total
       ? `<h2 class="up">${tr('✓ Ready, with a plan', '✓ Prêt, avec un plan')}</h2><p>${tr(
           'You have done what disciplined traders do before every trade. That does not make the trade a winner. It makes a loss small and planned.',
           'Vous avez fait ce que font les traders disciplinés avant chaque trade. Cela ne rend pas le trade gagnant. Cela rend une perte petite et prévue.'
-        )}</p><button class="btn" data-go="paper">${tr('Practise in paper trading', 'S’entraîner en trading fictif')}</button>`
+        )}</p><button class="btn" type="button" data-close>${tr('Close and carry on', 'Fermer et continuer')}</button>`
       : `<h2>${tr(`${total - done} item${total - done > 1 ? 's' : ''} left`, `${total - done} point${total - done > 1 ? 's' : ''} restant${total - done > 1 ? 's' : ''}`)}</h2><p>${tr(
           'A trade that does not pass the checklist is a trade you skip. Skipping is free; bad trades are not.',
           'Un trade qui ne passe pas la check-list est un trade que l’on saute. Sauter un trade ne coûte rien ; un mauvais trade, si.'

@@ -1,10 +1,14 @@
-/* Signals scanner: explicit BUY / SELL / WAIT for many coins, from the same fixed rules as the
-   Analysis page, plus each coin's real track record of those rules. Nothing is predicted or invented. */
+/* The Trade space: signals and test trades. This file: the scanner, explicit BUY / SELL / WAIT for many coins, from the
+   same fixed rules as the coin analysis, plus each coin's real track record of those rules. Nothing is
+   predicted or invented. The test-trade half (account, open trades, journal) is mounted from paper.js. */
 
 import { $, esc, fmtPrice, fmtPct, fmtNum, fmtBig, fmtDate, fmtTime, chgHtml, usd, TF } from '../util.js';
 import { getUniverse, getKlines, srcLine, errorBox } from '../data.js';
 import { explainText, tfSeg, segValue, term } from '../ui.js';
 import { analyzeCandles, verdict, levels, trackRecord, HIGHER, HIGH_VOL, RULEBOOK } from '../engine.js';
+import { onAccount, refreshPrices } from '../account.js';
+import { openTicket } from '../ticket.js';
+import { mountPaper, renderPaper, showTrade, heldHtml } from './paper.js';
 import { tr, tfShort } from '../i18n.js';
 
 const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
@@ -19,8 +23,13 @@ export const signals = {
   init(sec) {
     root = sec;
     $('.body', root).innerHTML = `
-      <div class="card hl">
-        <div class="info warnbox" style="margin-top:0">${tr(
+      <div id="sBar"></div>
+      <nav class="subnav" aria-label="${tr('Signals & test trades', 'Signaux & test trade')}"><a href="#/signals" data-view="trade">${tr('Signals & open trades', 'Signaux & trades ouverts')}</a><a href="#/signals?view=journal" data-view="journal">${tr('Journal & results', 'Journal & résultats')}</a></nav>
+      <div id="vTrade">
+      <div id="sTrades"></div>
+      <div class="card">
+        <h2>${tr('Find a signal', 'Trouver un signal')}</h2>
+        <div class="info warnbox">${tr(
           '<b>Read this first.</b> These are explicit outputs of fixed rules, not advice and not predictions. No person, rule or AI can know whether a coin will go up. Each coin shows how these rules <i>actually did</i> on its own history, so you can judge them yourself. Never buy without a stop-loss, and never risk more than 1–2% of your account on one trade.',
           '<b>À lire d’abord.</b> Ce sont les résultats explicites de règles fixes, ni des conseils ni des prédictions. Aucune personne, aucune règle, aucune IA ne peut savoir si une crypto va monter. Chaque crypto montre comment ces règles se sont <i>réellement comportées</i> sur son propre historique, pour que vous puissiez en juger vous-même. N’achetez jamais sans stop-loss, et ne risquez jamais plus de 1–2 % de votre compte sur un seul trade.'
         )}</div>
@@ -63,7 +72,11 @@ export const signals = {
           ),
           tr('What is “R”?', 'Qu’est-ce que « R » ?')
         )}
-      </div>`;
+      </div>
+      </div>
+      <div id="vJournal" hidden></div>`;
+    mountPaper({ bar: $('#sBar'), trades: $('#sTrades'), journal: $('#vJournal') });
+    onAccount(renderHeld);
     $('#sGo').onclick = run;
     root.addEventListener('click', (e) => {
       const f = e.target.closest('[data-filter]');
@@ -72,6 +85,8 @@ export const signals = {
         renderTable();
       }
       if (e.target.id === 'sRetry') run();
+      const t = e.target.closest('[data-trade]');
+      if (t) testTrade(t.dataset.trade);
     });
     root.addEventListener('input', (e) => {
       if (e.target.id === 'sQ') {
@@ -81,11 +96,41 @@ export const signals = {
     });
   },
   show(p) {
+    const view = p.view === 'journal' ? 'journal' : 'trade';
+    $('#vTrade').hidden = view !== 'trade';
+    $('#vJournal').hidden = view !== 'journal';
+    root.querySelectorAll('.subnav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    renderPaper();
+    refreshPrices();
+    if (p.mine) {
+      // One-time instruction ("see it", "sell my trade"): drop it from the address so a reload does not repeat it.
+      history.replaceState(null, '', '#/signals');
+      showTrade(p.mine, p.act);
+    }
+    if (view !== 'trade') return;
     const want = ['4h', '1d', '1w'].includes(p.tf) ? p.tf : null;
     if (want) root.querySelector(`input[name="sTf"][value="${want}"]`).checked = true;
     if ((!scan || (want && scan.tf !== want)) && !busy) run();
   },
 };
+
+/** Open the ticket for a scanned coin, with the plan of its BUY signal when it has one. */
+function testTrade(sym) {
+  const x = scan?.rows.find((r) => r.coin.base === sym);
+  if (x?.v?.dir > 0) openTicket({ sym, sl: x.lv.stop, tp: x.lv.t1, source: 'Buy / Sell signal' });
+  else openTicket({ sym });
+}
+
+/** Signals on coins you already hold say so, with the live result. */
+function renderHeld() {
+  root.querySelectorAll('[data-held]').forEach((el) => {
+    const html = heldHtml(el.dataset.held, +el.dataset.dir);
+    // Refreshed every 30 s: leave a button the keyboard is on where it is.
+    if (el.contains(document.activeElement) && html) return;
+    el.innerHTML = html;
+    el.hidden = !html;
+  });
+}
 
 async function pool(items, n, fn) {
   let i = 0;
@@ -204,14 +249,14 @@ function card(x) {
     ${plan}
     <p class="note" style="margin:0 0 8px"><b>${tr(`Track record on ${a} (${r.tf}):`, `Historique sur ${a} (${tfShort(r.tf)}) :`)}</b> ${recText(rec, v.dir)}</p>
     ${flags(x) ? `<div class="chips">${flags(x)}</div>` : ''}
+    <div class="held" data-held="${a}" data-dir="${v.dir}" hidden></div>
     <div class="flex">${
+      v.dir > 0 ? `<button class="btn" type="button" data-trade="${a}">${tr('Test this trade', 'Tester ce trade')}</button>` : ''
+    }<button class="btn ghost sm" type="button" data-go="analysis" data-p-coin="${a}" data-p-tf="${r.tf}">${tr('See why', 'Voir les raisons')}</button>${
       v.dir > 0
-        ? `<button class="btn sm" type="button" data-go="risk" data-p-coin="${a}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-tp="${lv.t1}">${tr('Size it safely', 'Dimensionner prudemment')}</button><button class="btn alt sm" type="button" data-go="paper" data-p-coin="${a}" data-p-sl="${lv.stop}" data-p-tp="${lv.t1}">${tr(
-            'Practise this trade',
-            'S’entraîner sur ce trade'
-          )}</button>`
+        ? `<button class="btn ghost sm" type="button" data-go="risk" data-p-coin="${a}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-tp="${lv.t1}">${tr('Risk calculator', 'Calculateur de risque')}</button>`
         : ''
-    }<button class="btn ghost sm" type="button" data-go="analysis" data-p-coin="${a}" data-p-tf="${r.tf}">${tr('See every reason', 'Voir toutes les raisons')}</button></div>
+    }</div>
   </article>`;
 }
 
@@ -223,7 +268,7 @@ function render() {
   const waits = ok.filter((x) => !x.v.dir);
   const share = ok.length ? buys.length / ok.length : 0;
   $('#sOut').innerHTML = `
-    <div class="grid stats" style="margin-bottom:14px">
+    <div class="grid stats scan-stats" style="margin-bottom:14px">
       <div class="stat"><span class="k">${tr('BUY signals', 'Signaux ACHETER')}</span><span class="v up">${buys.length}</span><span class="w">${tr(`of ${ok.length} coins scanned`, `sur ${ok.length} cryptos analysées`)}</span></div>
       <div class="stat"><span class="k">${tr('SELL signals', 'Signaux VENDRE')}</span><span class="v down">${sells.length}</span><span class="w">${tr(`of ${ok.length}`, `sur ${ok.length}`)}</span></div>
       <div class="stat"><span class="k">${W_WAIT}</span><span class="v warn">${waits.length}</span><span class="w">${tr('no clear setup', 'pas de configuration claire')}</span></div>
@@ -269,12 +314,13 @@ function render() {
         .join('')}</div><span class="spacer"></span><div style="flex:0 1 200px"><label for="sQ" class="sr-only">${tr('Find a coin', 'Trouver une crypto')}</label><input id="sQ" type="search" placeholder="${tr('Find a coin', 'Trouver une crypto')}" value="${esc(
     q
   )}" autocomplete="off"></div></div>
-      <div class="tw" role="region" aria-label="${tr('All scanned coins', 'Toutes les cryptos analysées')}" tabindex="0"><table><thead><tr><th>${tr('Coin', 'Crypto')}</th><th>${tr('Signal', 'Signal')}</th><th>${tr('Checks', 'Vérif.')}</th><th>${tr(
+      <div class="tw" role="region" aria-label="${tr('All scanned coins', 'Toutes les cryptos analysées')}" tabindex="0"><table><thead><tr><th>${tr('Coin', 'Crypto')}</th><th>${tr('Signal', 'Signal')}</th><th><span class="sr-only">${tr('Test trade', 'Test trade')}</span></th><th>${tr('Checks', 'Vérif.')}</th><th>${tr(
     'Price',
     'Prix'
   )}</th><th>24h</th><th>RSI</th><th>${tr('Volatility', 'Volatilité')}</th><th>${tr('24h volume', 'Volume 24h')}</th><th>${tr('Why', 'Pourquoi')}</th></tr></thead><tbody id="sBody"></tbody></table></div>
     </div>`;
   renderTable();
+  renderHeld();
 }
 
 function renderTable() {
@@ -292,12 +338,12 @@ function renderTable() {
               ? tr('Trend, momentum and the bigger trend agree upward.', 'Tendance, momentum et tendance supérieure s’accordent à la hausse.')
               : tr('Trend, momentum and the bigger trend agree downward.', 'Tendance, momentum et tendance supérieure s’accordent à la baisse.')
             : x.v.reasons[0] || '';
-          return `<tr><td><a class="coin" href="#/analysis?coin=${esc(x.coin.base)}&tf=${scan.tf}" style="color:inherit;text-decoration:none"><i aria-hidden="true">${esc(x.coin.base.slice(0, 4))}</i>${esc(x.coin.base)}</a></td><td>${badge(x.v.dir)}</td><td>${x.r.score}/${
+          return `<tr><td><a class="coin" href="#/analysis?coin=${esc(x.coin.base)}&tf=${scan.tf}" style="color:inherit;text-decoration:none"><i aria-hidden="true">${esc(x.coin.base.slice(0, 4))}</i>${esc(x.coin.base)}</a></td><td>${badge(x.v.dir)}</td><td><button class="btn ghost sm" type="button" data-trade="${esc(x.coin.base)}" aria-label="${tr(`Test a trade on ${esc(x.coin.base)}`, `Tester un trade sur ${esc(x.coin.base)}`)}">${tr('Test', 'Tester')}</button></td><td>${x.r.score}/${
             x.r.tot
           }</td><td>${fmtPrice(x.live.c)}</td><td>${chgHtml(x.coin.chg, 1)}</td><td>${fmtNum(x.r.rsi, 0)}</td><td class="${x.r.atrPct > HIGH_VOL[x.r.tf] ? 'warn' : ''}">${fmtPct(x.r.atrPct, 1, false)}</td><td>${fmtBig(x.coin.qv).short}${
             x.coin.qv < THIN ? ` <span class="warn" title="${tr('thin trading', 'peu d’échanges')}">⚠</span>` : ''
           }</td><td class="wrap" style="min-width:240px">${esc(why)}</td></tr>`;
         })
         .join('')
-    : `<tr><td colspan="9">${tr('No coin matches.', 'Aucune crypto ne correspond.')}</td></tr>`;
+    : `<tr><td colspan="10">${tr('No coin matches.', 'Aucune crypto ne correspond.')}</td></tr>`;
 }

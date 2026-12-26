@@ -1,81 +1,102 @@
-/* Technical analysis page: rules-based BUY / SELL / WAIT scenarios, explained. */
+/* Coin space, part 2: rules-based BUY / SELL / WAIT scenario for the coin and timeframe on the chart, explained. */
 
-import { $, esc, fmtPrice, fmtPct, fmtNum, fmtDateTime, TF, TF_LIST, store, isNum } from '../util.js';
+import { $, esc, fmtPrice, fmtPct, fmtNum, fmtDateTime, TF, TF_LIST, isNum } from '../util.js';
 import { getKlines, srcLine, errorBox } from '../data.js';
-import { explain, explainText, coinField, normCoin, tfSeg, segValue, term } from '../ui.js';
+import { explain, explainText, term } from '../ui.js';
+import { focus, setFocus, onFocus } from '../focus.js';
+import { onAccount } from '../account.js';
+import { openTicket } from '../ticket.js';
+import { heldHtml } from './paper.js';
+import { autoTick } from './checklist.js';
 import { analyzeCandles, verdict, levels, HIGHER, HIGH_VOL, RULEBOOK } from '../engine.js';
 import { LWC, makeChart, COLORS, candleData, lineData, priceFormatFor, toSec } from '../chartkit.js';
 import { tr, tfShort } from '../i18n.js';
 
-let root, coin = 'BTC', tf = '4h', busy = false, chart = null, last = null, reqId = 0;
+const STALE = 5 * 60e3; // an analysis older than this is redone when you come back
+let root, coin, tf, chart = null, last = null, verdictNow = null, chartOpen = false, reqId = 0;
 
 export const analysis = {
-  init(sec, params) {
+  init(sec) {
     root = sec;
-    coin = normCoin(params.coin) || store.get('lastCoin', 'BTC');
-    tf = TF[params.tf] ? params.tf : '4h';
     $('.body', root).innerHTML = `
-      <div class="card">
+      <div id="aOut" aria-live="polite"></div>
+      <div class="card"><details><summary class="linkbtn" style="font-size:15px">${tr('The rule book (exactly how the verdict is decided)', 'Le règlement (exactement comment le verdict est décidé)')}</summary>
         <p class="sub">${tr(
           'Every number is calculated in your browser from real, closed Binance candles using fixed rules you can read below. Nothing is predicted by AI, and no “probability of profit” is invented.',
           'Chaque chiffre est calculé dans votre navigateur à partir de vraies bougies Binance clôturées, avec des règles fixes que vous pouvez lire plus bas. Rien n’est prédit par une IA, et aucune « probabilité de gain » n’est inventée.'
-        )}</p>
-        <div class="row ctl">
-          ${coinField('aCoin', tr('Coin', 'Crypto'), coin)}
-          <div>${tfSeg('aTf', tf)}</div>
-          <div class="end"><button class="btn" id="aGo" type="button">${tr('Analyse', 'Analyser')}</button></div>
-        </div>
-        <p class="note b-only">${tr('Beginners: start with <b>4h</b> or <b>1d</b>. Short timeframes (15m) are full of random noise.', 'Débutants : commencez par <b>4h</b> ou <b>1j</b>. Les unités de temps courtes (15m) sont pleines de bruit aléatoire.')}</p>
-      </div>
-      <div id="aOut" aria-live="polite"><div class="card"><p class="note">${tr('Pick a coin and press Analyse.', 'Choisissez une crypto et appuyez sur Analyser.')}</p></div></div>
-      <div class="card"><details><summary class="linkbtn" style="font-size:15px">${tr('The rule book (exactly how the verdict is decided)', 'Le règlement (exactement comment le verdict est décidé)')}</summary><ol>${RULEBOOK.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
+        )}</p><ol>${RULEBOOK.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
         <p class="note">${tr(
           'These rules are a teaching tool. They are simple on purpose and will often be wrong. No set of indicators predicts the future.',
           'Ces règles sont un outil pédagogique. Elles sont volontairement simples et se tromperont souvent. Aucun ensemble d’indicateurs ne prédit l’avenir.'
         )}</p></details></div>`;
-    $('#aGo').onclick = run;
-    $('#aCoin').addEventListener('keydown', (e) => e.key === 'Enter' && run());
-    root.querySelectorAll('input[name="aTf"]').forEach((r) => r.addEventListener('change', () => last && run()));
     root.addEventListener('click', (e) => {
       if (e.target.id === 'aRetry') run();
+      if (e.target.closest('[data-test]')) testTrade();
       const tfb = e.target.closest('[data-tf]');
-      if (tfb) {
-        root.querySelector(`input[name="aTf"][value="${tfb.dataset.tf}"]`).checked = true;
-        run();
-      }
+      if (tfb) setFocus({ tf: tfb.dataset.tf });
     });
+    onFocus(follow);
+    onAccount(renderHeld);
   },
-  show(params) {
-    const c = normCoin(params.coin);
-    if (c) $('#aCoin').value = c;
-    if (TF[params.tf]) root.querySelector(`input[name="aTf"][value="${params.tf}"]`).checked = true;
-    if (c || !last) run();
+  show() {
+    if (last && Date.now() - last.fetched > STALE) last = null;
+    follow();
   },
 };
 
+/** Analyse the coin and timeframe of the whole site. All timeframes are loaded at once, so changing it is instant. */
+function follow() {
+  const f = focus();
+  if (root.hidden || (last?.coin === f.coin && f.tf === tf)) return;
+  ({ coin, tf } = f);
+  if (last?.coin === coin) render(last.res);
+  else run();
+}
+
+/** Open the ticket, with the plan of the BUY scenario when there is one. */
+function testTrade() {
+  const { dir, lv } = verdictNow || {};
+  openTicket(dir > 0 ? { sym: coin, sl: lv.stop, tp: lv.t1, source: 'Analysis page scenario' } : { sym: coin });
+}
+
+/** The verdict in one line, right under the coin picker. */
+function renderStrip(r) {
+  const { dir } = verdictNow,
+    c = dir > 0 ? 'buy' : dir < 0 ? 'sell' : 'wait';
+  $('#cVerdict').innerHTML = `<div class="strip ${c}"><span class="sig ${c}">${dir > 0 ? tr('BUY', 'ACHETER') : dir < 0 ? tr('SELL', 'VENDRE') : tr('WAIT', 'ATTENDRE')}</span>
+    <span class="strip-txt">${tr(`${r.score} of ${r.tot} checks bullish on ${esc(coin)} (${tf})`, `${r.score} vérifications haussières sur ${r.tot} pour ${esc(coin)} (${tfShort(tf)})`)} <span class="strip-links"><button type="button" class="linkbtn" data-go="analysis">${tr('See why', 'Voir pourquoi')}</button> <button type="button" class="linkbtn" data-go="whatif">${tr('What if I had bought?', 'Et si j’avais acheté ?')}</button></span></span>
+    <button type="button" class="btn ${dir > 0 ? '' : 'alt'}" id="cTest">${dir > 0 ? tr('Test this trade', 'Tester ce trade') : tr('Test a trade', 'Tester un trade')}</button></div>
+    <div class="held" id="cHeld" hidden></div>`;
+  $('#cTest').onclick = testTrade;
+  renderHeld();
+}
+
+function renderHeld() {
+  const el = $('#cHeld');
+  if (!el || !verdictNow) return;
+  const html = heldHtml(coin, verdictNow.dir);
+  if (el.contains(document.activeElement) && html) return; // refreshed every 30 s: never under the keyboard focus
+  el.innerHTML = html;
+  el.hidden = !html;
+}
+
 async function run() {
   const my = ++reqId;
-  coin = normCoin($('#aCoin').value) || 'BTC';
-  $('#aCoin').value = coin;
-  tf = segValue(root, 'aTf');
-  history.replaceState(null, '', `#/analysis?coin=${coin}&tf=${tf}`);
-  store.set('lastCoin', coin);
+  last = verdictNow = null;
+  $('#cVerdict').innerHTML = '';
   const out = $('#aOut');
   out.innerHTML = `<div class="card"><div class="loading">${tr('Fetching candles for 5 timeframes and calculating…', 'Récupération des bougies sur 5 unités de temps et calcul…')}</div></div>`;
-  $('#aGo').disabled = true;
   try {
     const sets = await Promise.all(TF_LIST.map((t) => getKlines(coin, t, { limit: 500 })));
     if (my !== reqId) return;
-    const fetched = Date.now();
     const res = {};
     TF_LIST.forEach((t, i) => (res[t] = analyzeCandles(sets[i], t)));
-    last = { res, fetched };
-    render(res, fetched);
+    last = { coin, res, fetched: Date.now() };
+    render(res);
+    autoTick({ htf: true }); // the verdict shows every timeframe, daily included
   } catch (e) {
     if (my !== reqId) return;
     out.innerHTML = `<div class="card">${errorBox(e.code === 400 ? tr(`${coin} is not traded against USDT on Binance.`, `${coin} n’est pas échangé contre l’USDT sur Binance.`) : e.message, 'aRetry')}</div>`;
-  } finally {
-    $('#aGo').disabled = false;
   }
 }
 
@@ -85,10 +106,12 @@ function dirWord(d) {
 
 const GROUP = { Trend: tr('Trend', 'Tendance'), Momentum: tr('Momentum', 'Momentum'), Stretch: tr('Stretch', 'Extension') };
 
-function render(res, fetched) {
+function render(res) {
   const r = res[tf];
   const out = $('#aOut');
   if (r.insufficient) {
+    verdictNow = null;
+    $('#cVerdict').innerHTML = '';
     out.innerHTML = `<div class="card"><p class="warn">${tr(
       `Only ${r.n} closed ${tf} candles exist for ${esc(coin)}. That is not enough history for reliable indicators (need 60+). Try a shorter timeframe.`,
       `Il n’existe que ${r.n} bougies ${tfShort(tf)} clôturées pour ${esc(coin)}. Ce n’est pas assez d’historique pour des indicateurs fiables (il en faut 60+). Essayez une unité de temps plus courte.`
@@ -98,6 +121,8 @@ function render(res, fetched) {
   const hi = HIGHER[tf] ? res[HIGHER[tf]] : null;
   const v = verdict(r, hi);
   const lv = levels(r, v.dir);
+  verdictNow = { dir: v.dir, lv };
+  renderStrip(r);
   const cls = v.dir > 0 ? 'buy' : v.dir < 0 ? 'sell' : 'wait';
   const volHigh = r.atrPct > HIGH_VOL[tf];
   const pf = (x) => fmtPrice(x);
@@ -210,7 +235,7 @@ function render(res, fetched) {
       )}
     </div>
 
-    <div class="card"><h2>${tr(`${esc(coin)}/USDT · ${TF[tf].per} chart with RSI and MACD`, `${esc(coin)}/USDT · graphique ${TF[tf].per} avec RSI et MACD`)}</h2>
+    <details class="card fold" id="aMore"${chartOpen ? ' open' : ''}><summary><h2>${tr(`${esc(coin)}: RSI and MACD under the candles`, `${esc(coin)} : RSI et MACD sous les bougies`)}</h2></summary>
       <div class="chartbox tall" id="aChart" role="img" aria-label="${tr(
         `${esc(coin)} ${tf} candlestick chart with EMA 20, EMA 50, RSI and MACD panels. Last close ${pf(r.last)}.`,
         `Graphique en bougies ${esc(coin)} ${tfShort(tf)} avec EMA 20, EMA 50, RSI et MACD. Dernière clôture ${pf(r.last)}.`
@@ -220,7 +245,7 @@ function render(res, fetched) {
       'Panneau du milieu : RSI (lignes à 70 et 30)'
     )}</span><span>${tr('Bottom panel: MACD', 'Panneau du bas : MACD')} (<i style="border-color:${COLORS.ema20}"></i>MACD, <i style="border-color:${COLORS.ema50}"></i>${tr('signal, bars = histogram', 'signal, barres = histogramme')})</span></div>
       ${srcLine('binance', last.fetched, tr(`last closed candle ${fmtDateTime(r.ts)} · ${r.n} closed candles`, `dernière bougie clôturée ${fmtDateTime(r.ts)} · ${r.n} bougies clôturées`))}
-    </div>
+    </details>
 
     <div class="grid two">
       <div class="card"><h2>${tr(`Why: the ${r.tot} checks`, `Pourquoi : les ${r.tot} vérifications`)}</h2>${checksHtml}</div>
@@ -274,7 +299,12 @@ function render(res, fetched) {
         : ''
     )}</div>
     </div>`;
-  drawChart(r);
+  if (chartOpen) drawChart(r);
+  $('#aMore').addEventListener('toggle', (e) => {
+    if (chartOpen === e.target.open) return;
+    chartOpen = e.target.open;
+    if (chartOpen) drawChart(r);
+  });
 }
 
 function levelsHtml(v, lv, r) {
@@ -291,8 +321,8 @@ function levelsHtml(v, lv, r) {
         `Stop « de structure » alternatif : sous le plus bas des 20 dernières bougies, à ${pf(lv.structStop)} (${fmtPct(((lv.structStop - lv.entry) / lv.entry) * 100, 2)}).`
       )}</p>
       ${explain('rr', tr('Risk/reward to target 1 is 1 : 1.5, to target 2 is 1 : 3. You decide the stop first, then the size.', 'Le rapport risque/rendement est de 1 : 1,5 jusqu’à l’objectif 1, et de 1 : 3 jusqu’à l’objectif 2. Vous décidez d’abord du stop, puis de la taille.'))}
-      <div class="flex" style="margin-top:10px"><button class="btn" type="button" data-go="risk" data-p-coin="${esc(coin)}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-tp="${lv.t1}">${tr('Size it in the risk calculator', 'Dimensionner dans le calculateur de risque')}</button>
-      <button class="btn alt" type="button" data-go="paper" data-p-coin="${esc(coin)}" data-p-sl="${lv.stop}" data-p-tp="${lv.t1}">${tr('Practise with paper money', 'S’entraîner en trading fictif')}</button></div>`;
+      <div class="flex" style="margin-top:10px"><button class="btn" type="button" data-test>${tr('Test this trade', 'Tester ce trade')}</button>
+      <button class="btn ghost" type="button" data-go="risk" data-p-coin="${esc(coin)}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-tp="${lv.t1}">${tr('Risk calculator', 'Calculateur de risque')}</button></div>`;
   }
   if (v.dir < 0)
     return tr(
@@ -317,7 +347,7 @@ function levelsHtml(v, lv, r) {
     <li>D’ici là, le prix évolue dans cette fourchette : la patience est le plan.</li></ul>`
     ) +
     explain('support') +
-    `<p class="note">${tr('You can still practise any idea risk-free in paper trading.', 'Vous pouvez toujours tester n’importe quelle idée sans risque en trading fictif.')}</p>`
+    `<p class="note">${tr('You can still try any idea risk-free:', 'Vous pouvez toujours essayer n’importe quelle idée sans risque :')} <button type="button" class="linkbtn" data-test>${tr('test a trade', 'tester un trade')}</button></p>`
   );
 }
 

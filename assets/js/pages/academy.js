@@ -145,7 +145,7 @@ const L_EN = [
     mins: 4,
     body: `<p>Most beginner losses do not come from bad indicators. They come from emotions:</p>
       <ul><li><b>${term('fomo', 'FOMO')}</b>: buying because it is already flying.</li><li><b>${term('revenge', 'Revenge trading')}</b>: jumping into a new trade to win back a loss.</li><li><b>Moving the stop</b> further away “just this once”.</li><li><b>Overconfidence</b> after a few wins.</li></ul>
-      <div class="key"><b>Defence:</b> the <a href="#/checklist">daily checklist</a> before every trade, a fixed risk % per trade, and an honest <a href="#/paper">journal</a> where you record how you felt.</div>`,
+      <div class="key"><b>Defence:</b> the <a href="#/checklist">daily checklist</a> before every trade, a fixed risk % per trade, and an honest <a href="#/signals?view=journal">journal</a> where you record how you felt.</div>`,
     quiz: [
       { q: 'You just lost a trade and feel angry. What should you do?', a: ['Open a bigger trade to win it back', 'Take a break; write in the journal', 'Remove your stop-loss'], c: 1, why: 'Revenge trading is a classic way to turn a small loss into a big one.' },
       { q: 'Price is falling towards your stop. You feel like moving the stop lower. This is…', a: ['Good risk management', 'A common emotional mistake', 'Required by the exchange'], c: 1, why: 'Moving stops turns planned small losses into unplanned big ones.' },
@@ -200,6 +200,7 @@ function renderList() {
           ? `<button class="btn" data-lesson="${next.id}">${n ? tr('Continue', 'Continuer') : tr('Start', 'Commencer')}${tr(':', ' :')} ${esc(next.title)}</button>`
           : `<p class="up"><b>${tr('All lessons complete.', 'Toutes les leçons sont terminées.')}</b> ${tr('Keep practising with paper trading and the checklist.', 'Continuez à vous entraîner avec le trading fictif et la check-list.')}</p>`
       }
+      <p class="note">${tr('A word you do not know?', 'Un mot que vous ne connaissez pas ?')} <button type="button" class="linkbtn" data-go="glossary">${tr('Open the glossary', 'Ouvrir le glossaire')}</button></p>
     </div>
     <div class="lessons">${L.map(
       (l, i) => `<button type="button" class="lesson-card${pr.done[l.id] ? ' done' : ''}" data-lesson="${l.id}"><span class="n" aria-hidden="true">${pr.done[l.id] ? '✓' : i + 1}</span><span><b>${esc(l.title)}</b><br><span class="meta">${l.mins} min · ${l.quiz.length} ${
@@ -229,7 +230,7 @@ function renderLesson(l) {
     <div class="flex" style="margin-bottom:14px">${i > 0 ? `<button class="btn alt" data-lesson="${L[i - 1].id}">← ${esc(L[i - 1].title)}</button>` : ''}<span class="spacer"></span>${
     next
       ? `<button class="btn alt" data-lesson="${next.id}">${tr('Next:', 'Suivante :')} ${esc(next.title)} →</button>`
-      : `<button class="btn alt" data-go="paper">${tr('Go practise →', 'Passer à la pratique →')}</button>`
+      : `<button class="btn alt" data-go="signals">${tr('Go practise →', 'Passer à la pratique →')}</button>`
   }</div>`;
   if (l.lab) mountCandleLab($('#acLab'));
   $('#acQuiz').addEventListener('submit', (e) => {

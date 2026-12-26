@@ -1,8 +1,9 @@
-/* "What if" simulator: replay a past trade (or regular buying) on real Binance candles. */
+/* Coin space, part 3: "What if" simulator for the coin on the chart: replay a past trade (or regular buying) on real Binance candles. */
 
-import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, fmtDate, fmtDateTime, chgHtml, usd, isNum, store } from '../util.js';
+import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, fmtDate, fmtDateTime, chgHtml, usd, isNum } from '../util.js';
 import { getKlinesRange, srcLine, errorBox } from '../data.js';
-import { explain, explainText, coinField, normCoin, term } from '../ui.js';
+import { explain, explainText, term } from '../ui.js';
+import { focus, onFocus } from '../focus.js';
 import { LWC, makeChart, COLORS, toSec } from '../chartkit.js';
 import { tr, tfShort } from '../i18n.js';
 
@@ -14,15 +15,15 @@ const dstr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '
 const FREQ = { 7: tr('every week', 'chaque semaine'), 14: tr('every 2 weeks', 'toutes les 2 semaines'), 30: tr('every month', 'chaque mois') };
 
 export const whatif = {
-  init(sec, params) {
+  init(sec) {
     root = sec;
     const now = new Date(),
       start = new Date(Date.now() - 90 * 864e5);
     $('.body', root).innerHTML = `
       <div class="card">
         <p class="sub">${tr(
-          'Pick a coin, a past date and an amount. The simulator replays what really happened using Binance’s historical candles. It is a learning tool: the past does not repeat exactly.',
-          'Choisissez une crypto, une date passée et un montant. Le simulateur rejoue ce qui s’est réellement passé avec les bougies historiques de Binance. C’est un outil d’apprentissage : le passé ne se répète jamais exactement.'
+          'Pick a past date and an amount. The simulator replays what really happened using Binance’s historical candles. It is a learning tool: the past does not repeat exactly.',
+          'Choisissez une date passée et un montant. Le simulateur rejoue ce qui s’est réellement passé avec les bougies historiques de Binance. C’est un outil d’apprentissage : le passé ne se répète jamais exactement.'
         )}</p>
         <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="lbl" style="padding:0">${tr('What do you want to test?', 'Que voulez-vous tester ?')}</legend>
           <div class="seg" role="radiogroup"><label><input type="radio" name="wMode" value="one" checked><span>${tr('One trade', 'Un seul trade')}</span></label><label><input type="radio" name="wMode" value="dca"><span>${tr(
@@ -30,7 +31,6 @@ export const whatif = {
       'Achats réguliers (DCA)'
     )}</span></label></div></fieldset>
         <div class="row">
-          ${coinField('wCoin', tr('Coin', 'Crypto'), normCoin(params.coin) || store.get('lastCoin', 'BTC'))}
           <div><label for="wStart">${tr('Buy on (start date)', 'Acheter le (date de début)')}</label><input id="wStart" type="date" value="${dstr(start)}" max="${dstr(now)}" min="2017-08-17"></div>
           <div><label for="wEnd">${tr('Look at it on (end date)', 'Regarder le résultat le (date de fin)')}</label><input id="wEnd" type="date" value="${dstr(now)}" max="${dstr(now)}" min="2017-08-17"></div>
         </div>
@@ -52,7 +52,7 @@ export const whatif = {
       'Chaque mois (30 jours)'
     )}</option></select></div>
         </div>
-        <div class="flex"><button class="btn" type="button" id="wGo">${tr('Run the simulation', 'Lancer la simulation')}</button>
+        <div class="flex"><button class="btn" type="button" id="wGo"></button>
           <span class="note">${tr('Presets:', 'Raccourcis :')}</span>
           <button type="button" class="chip" data-preset="365">${tr('1 year ago', 'Il y a 1 an')}</button><button type="button" class="chip" data-preset="30">${tr('1 month ago', 'Il y a 1 mois')}</button><button type="button" class="chip" data-preset="7">${tr(
       '1 week ago',
@@ -90,12 +90,21 @@ export const whatif = {
       })
     );
     $('#wGo').onclick = run;
+    onFocus(follow);
+    follow();
     root.addEventListener('click', (e) => e.target.id === 'wRetry' && run());
   },
-  show(p) {
-    if (p.coin) $('#wCoin').value = normCoin(p.coin);
-  },
 };
+
+let shown = '';
+/** Another coin on the chart: a replay of the previous one would be misleading, so it goes away. */
+function follow() {
+  const { coin } = focus();
+  if (coin === shown) return;
+  shown = coin;
+  $('#wGo').textContent = tr(`Replay on ${coin}`, `Rejouer sur ${coin}`);
+  $('#wOut').innerHTML = '';
+}
 
 const mode = () => root.querySelector('input[name=wMode]:checked').value;
 const warnCard = (m) => `<div class="card"><p class="warn">${m}</p></div>`;
@@ -109,19 +118,18 @@ function pickInterval(span) {
 
 async function run() {
   const out = $('#wOut');
-  const coin = normCoin($('#wCoin').value);
+  const { coin } = focus();
   const start = new Date($('#wStart').value + 'T00:00:00').getTime();
   let end = new Date($('#wEnd').value + 'T23:59:59').getTime();
   end = Math.min(end, Date.now());
-  if (!coin) return (out.innerHTML = warnCard(tr('Choose a coin.', 'Choisissez une crypto.')));
   if (!isNum(start) || !isNum(end) || end <= start) return (out.innerHTML = warnCard(tr('The end date must be after the start date.', 'La date de fin doit être après la date de début.')));
   if (Date.now() - start < 2 * 36e5) return (out.innerHTML = warnCard(tr('Pick a start date in the past.', 'Choisissez une date de début dans le passé.')));
-  store.set('lastCoin', coin);
   const iv = pickInterval(end - start);
   out.innerHTML = `<div class="card"><div class="loading">${tr('Downloading real price history…', 'Téléchargement de l’historique réel des prix…')}</div></div>`;
   $('#wGo').disabled = true;
   try {
     const k = await getKlinesRange(coin, iv, start, end, 8);
+    if (coin !== focus().coin) return; // changed while loading
     if (!k.length) throw new Error(tr(`Binance has no ${coin}/USDT candles in that period. The coin may not have been listed yet.`, `Binance n’a aucune bougie ${coin}/USDT sur cette période. La crypto n’était peut-être pas encore cotée.`));
     const fetched = Date.now();
     const lateStart = k[0].t - start > 2 * 864e5;

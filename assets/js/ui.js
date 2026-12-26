@@ -1,4 +1,4 @@
-/* UI core: router, beginner mode, "What does this mean?" boxes, glossary dialog, data-source panel. */
+/* UI core: router (spaces and side panels), beginner mode, "What does this mean?" boxes, glossary dialog, data-source panel. */
 
 import { $, $$, esc, store, fmtTime, ago } from './util.js';
 import { GLOSSARY } from './glossary.js';
@@ -74,18 +74,39 @@ export function toast(msg) {
 
 /* ---------------- Router ---------------- */
 
-const pages = new Map();
-let current = null;
+/* A space is one entry of the menu: one page made of one or more sections, shown together. Every section
+   keeps its own address (#/feargreed, #/analysis…), which opens its space and scrolls to it.
+   A side panel (#/checklist, #/risk, #/glossary) opens on top of the space you are in, which stays as it is. */
+const pages = new Map(); // id -> { mod, inited, space: [section ids] } or { mod, inited, over: default space } for a panel
+const MOVED = { paper: 'signals' }; // old addresses that people may have bookmarked
+let current = null; // first section of the space on screen
+let backTo = ''; // address of that space, put back when a side panel closes
 let firstRoute = true;
+let stopLanding = null;
 
-export function registerPage(id, mod) {
-  pages.set(id, { ...mod, inited: false });
+/** @param {Record<string, object>} mods section id -> module, in page order */
+export function registerSpace(mods) {
+  const space = Object.keys(mods);
+  for (const id of space) pages.set(id, { mod: mods[id], inited: false, space });
 }
 
-export function parseHash() {
-  const raw = location.hash.replace(/^#\/?/, '');
+/** @param {string} over space to show underneath when the panel is opened directly from a link */
+export function registerPanel(id, mod, over) {
+  pages.set(id, { mod, inited: false, over });
+  const dlg = $('#page-' + id);
+  dlg.addEventListener('click', (e) => (e.target === dlg || e.target.closest('[data-close]')) && dlg.close());
+  dlg.addEventListener('close', () => {
+    // Closed by hand: the address goes back to the page underneath. (If you went elsewhere, it already changed.)
+    if (dlg.open || parseHash().id !== id) return;
+    history.replaceState(null, '', backTo);
+    setTitle(current);
+  });
+}
+
+export function parseHash(hash = location.hash) {
+  const raw = hash.replace(/^#\/?/, '');
   const [id, qs] = raw.split('?');
-  return { id: id || 'home', params: Object.fromEntries(new URLSearchParams(qs || '')) };
+  return { id: MOVED[id] || id || 'home', params: Object.fromEntries(new URLSearchParams(qs || '')) };
 }
 
 export function go(id, params = {}) {
@@ -95,45 +116,83 @@ export function go(id, params = {}) {
   else location.hash = target;
 }
 
-export const currentPage = () => current;
+const heading = (id) => $('#page-' + id).querySelector('h1, h2');
+const setTitle = (id) => (document.title = heading(id).textContent + ' · Meszaros');
 
-async function route() {
+function start(id, params) {
+  const p = pages.get(id);
+  try {
+    if (!p.inited) {
+      p.inited = true;
+      p.mod.init($('#page-' + id), params);
+    }
+    p.mod.show?.(params);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function route(e) {
   let { id, params } = parseHash();
   if (!pages.has(id)) id = 'home';
-  const p = pages.get(id);
-  const changed = current !== id;
-  if (current && changed) {
-    const prev = pages.get(current);
-    prev.hide && prev.hide();
-    $('#page-' + current).hidden = true;
+  stopLanding?.();
+  const from = e?.oldURL ? new URL(e.oldURL).hash : '';
+  const came = from && pages.get(parseHash(from).id);
+  if (pages.get(id).space) {
+    $$('dialog[open]').forEach((d) => d.close());
+    if (came?.over && location.hash === backTo) return setTitle(current); // "back" out of a panel: the page never left
+    return showSpace(id, params);
   }
-  const sec = $('#page-' + id);
-  sec.hidden = false;
-  $$('.side a').forEach((a) => {
-    if (a.dataset.page === id) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
-  const title = sec.querySelector('h1')?.textContent || '';
-  document.title = title + ' · Meszaros';
-  current = id;
-  if (!p.inited) {
-    p.inited = true;
-    try {
-      await p.init(sec, params);
-    } catch (e) {
-      console.error(e);
+
+  // A panel replaces another panel, but opens above a trade being prepared, which is still there afterwards.
+  $$('dialog[open]:not(.ticket)').forEach((d) => d.close());
+  if (came?.space) backTo = from;
+  if (!current) {
+    backTo = '#/' + pages.get(id).over;
+    showSpace(pages.get(id).over, {});
+  }
+  setTitle(id);
+  start(id, params);
+  $('#page-' + id).showModal();
+}
+
+function showSpace(id, params) {
+  const { space } = pages.get(id);
+  const main = space[0];
+  const changed = current !== main;
+  if (current && changed)
+    for (const s of pages.get(current).space) {
+      pages.get(s).mod.hide?.();
+      $('#page-' + s).hidden = true;
     }
-  }
-  p.show && p.show(params);
-  if (changed) {
-    window.scrollTo(0, 0);
-    const h = sec.querySelector('h1');
-    // Move focus to the new page heading for keyboard/screen-reader users (not on first load).
-    if (h && !firstRoute) h.focus({ preventScroll: true });
-    firstRoute = false;
-    const link = $(`.side a[data-page="${id}"]`);
-    link && link.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }
+  current = main;
+  for (const s of space) $('#page-' + s).hidden = false;
+  $$('.side a').forEach((a) => (a.dataset.page === main ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  setTitle(main);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  // Move focus to the new heading for keyboard/screen-reader users (not on first load).
+  if (!firstRoute && (changed || id !== main)) heading(id).focus({ preventScroll: true });
+  firstRoute = false;
+  for (const s of space) start(s, params);
+  if (id !== main) landOn($('#page-' + id));
+}
+
+/** Scroll to a section, and stay on it while what is above it is still loading and pushing it down. */
+function landOn(sec) {
+  const jump = () => sec.scrollIntoView({ block: 'start', behavior: 'instant' });
+  const ro = new ResizeObserver(jump);
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  const stop = () => {
+    ro.disconnect();
+    clearTimeout(timer);
+    events.forEach((ev) => removeEventListener(ev, stop));
+    stopLanding = null;
+  };
+  const timer = setTimeout(stop, 4000);
+  events.forEach((ev) => addEventListener(ev, stop, { passive: true }));
+  stopLanding = stop;
+  jump();
+  ro.observe($('#main'));
 }
 
 export function startRouter() {
@@ -213,7 +272,6 @@ export function initChrome() {
   });
   const dlg = $('#termDlg');
   $('#termClose').addEventListener('click', () => dlg.close());
-  $('#termAll').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) dlg.close();
   });

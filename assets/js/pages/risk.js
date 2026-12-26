@@ -1,8 +1,11 @@
-/* Risk calculator: position size from the stop-loss, fees included, with plain explanations. */
+/* Risk calculator, a side panel: position size from the stop-loss, fees included, with plain explanations. */
 
 import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, store, isNum } from '../util.js';
 import { getPrice, srcLine } from '../data.js';
-import { explain, coinField, normCoin, term, go } from '../ui.js';
+import { explain, coinField, normCoin, term } from '../ui.js';
+import { equity } from '../account.js';
+import { focus } from '../focus.js';
+import { openTicket } from '../ticket.js';
 import { tr } from '../i18n.js';
 
 let root;
@@ -38,7 +41,7 @@ export const risk = {
             ${field('rTp', tr('Take-profit price', 'Prix du take-profit'), tr('Optional. Where you will take the gain.', 'Facultatif. Là où vous prendrez le gain.'), 'min="0" step="any"')}
             ${field('rFee', tr('Fee per trade side (%)', 'Frais par opération (%)'), tr('Binance’s standard spot fee is about 0.1%.', 'Les frais standard de Binance au comptant sont d’environ 0,1 %.'), `min="0" step="0.01" value="${saved.rFee ?? 0.1}"`)}
           </div>
-          <div class="flex"><button class="btn alt sm" type="button" id="rEx">${tr('Fill in an example', 'Remplir un exemple')}</button><button class="btn ghost sm" type="button" id="rClr">${tr('Clear prices', 'Effacer les prix')}</button></div>
+          <div class="flex"><button class="btn alt sm" type="button" id="rEx">${tr('Fill in an example', 'Remplir un exemple')}</button><button class="btn alt sm" type="button" id="rMine">${tr('Use my practice account size', 'Prendre la taille de mon compte fictif')}</button><button class="btn ghost sm" type="button" id="rClr">${tr('Clear prices', 'Effacer les prix')}</button></div>
         </div>
         <div class="card"><h2>${tr('Your plan on a price ladder', 'Votre plan sur une échelle de prix')}</h2><div id="rLadder"></div></div>
       </div>
@@ -53,7 +56,12 @@ export const risk = {
       </div>`;
     F.forEach((id) => $('#' + id).addEventListener('input', calc));
     $('#rLive').onclick = live;
+    $('#rMine').onclick = () => {
+      $('#rBal').value = equity().toFixed(2);
+      calc();
+    };
     $('#rEx').onclick = () => {
+      $('#rCoin').value = ''; // made-up prices: they belong to no coin
       $('#rBal').value = 1000;
       $('#rPct').value = 1;
       $('#rEn').value = 100;
@@ -67,16 +75,18 @@ export const risk = {
     };
     root.addEventListener('click', (e) => {
       const b = e.target.closest('#rToPaper');
-      if (b) go('paper', { coin: normCoin($('#rCoin').value) || '', sl: $('#rSl').value, tp: $('#rTp').value, amt: b.dataset.amt });
+      if (!b) return;
+      root.close();
+      openTicket({ sym: normCoin($('#rCoin').value), sl: +$('#rSl').value, tp: +$('#rTp').value, amt: +b.dataset.amt });
     });
     calc();
   },
   show(p) {
-    if (p.en) $('#rEn').value = +(+p.en).toPrecision(8);
-    if (p.sl) $('#rSl').value = +(+p.sl).toPrecision(8);
-    if (p.tp) $('#rTp').value = +(+p.tp).toPrecision(8);
+    if (!$('#rCoin').value && !$('#rEn').value) $('#rCoin').value = focus().coin;
     if (p.coin) $('#rCoin').value = normCoin(p.coin);
     if (p.en || p.sl) {
+      // A whole plan: a level it does not have must not be left over from the previous one.
+      for (const [id, v] of [['#rEn', p.en], ['#rSl', p.sl], ['#rTp', p.tp]]) $(id).value = +v ? +(+v).toPrecision(8) : '';
       history.replaceState(null, '', '#/risk');
       calc();
     }
@@ -241,7 +251,7 @@ function calc() {
       <div class="tw"><table><thead><tr><th>${tr('Losses in a row', 'Pertes d’affilée')}</th><th>${tr('Account left', 'Compte restant')}</th><th>${tr('Drop', 'Baisse')}</th></tr></thead><tbody>${streak
         .map((s) => `<tr><td>${s.n}</td><td>${fmtUsd(s.left)}</td><td class="down">${fmtPct(-((bal - s.left) / bal) * 100, 1)}</td></tr>`)
         .join('')}</tbody></table></div>
-      <div class="flex" style="margin-top:12px"><button class="btn" type="button" id="rToPaper" data-amt="${affordable.toFixed(2)}">${tr('Practise this plan with paper money', 'Tester ce plan en trading fictif')}</button></div>
+      <div class="flex" style="margin-top:12px"><button class="btn" type="button" id="rToPaper" data-amt="${affordable.toFixed(2)}">${tr('Test this plan with virtual money', 'Tester ce plan avec de l’argent fictif')}</button></div>
     </div>`;
   ladder({ en, sl, tp: r.rr != null ? tp : null, r });
 }

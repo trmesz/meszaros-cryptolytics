@@ -1,9 +1,12 @@
-/* Candlestick chart page: any Binance USDT coin, 5 timeframes, volume, EMAs, Bollinger,
-   crosshair + plain-English candle read-out, zoom, keyboard navigation, live updates. */
+/* Coin space, part 1: the coin and timeframe picker for the whole space, and the chart. Any Binance USDT coin,
+   5 timeframes, volume, EMAs, Bollinger, your open test trades, crosshair + plain-English candle read-out, zoom,
+   keyboard navigation, live updates. */
 
 import { $, esc, fmtPrice, fmtNum, fmtPct, fmtBig, fmtTime, TF, store, isNum, debounce } from '../util.js';
 import { getKlines, srcLine, errorBox, getUniverse } from '../data.js';
 import { explain, explainText, coinField, normCoin, tfSeg, segValue, isBeginner, term } from '../ui.js';
+import { focus, setFocus, onFocus } from '../focus.js';
+import { openOn, onAccount } from '../account.js';
 import { ema, sma, bollinger } from '../indicators.js';
 import { tr, LOCALE, tfShort } from '../i18n.js';
 import { LWC, makeChart, COLORS, candleData, volumeData, lineData, candleStory, priceFormatFor, toSec } from '../chartkit.js';
@@ -11,14 +14,14 @@ import { LWC, makeChart, COLORS, candleData, volumeData, lineData, candleStory, 
 const QUICK = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'LINK'];
 const prefs = Object.assign({ vol: true, ema20: true, ema50: true, ema200: false, bb: false }, store.get('chartPrefs', {}));
 
-let root, chart, cs, vs, L = {}, k = [], ind = {}, coin = 'BTC', tf = '1h', fetched = 0, err = '';
-let timeIdx = new Map(), kbIdx = -1, hoverIdx = -1, loadingOlder = false, noOlder = false, pollT, reqId = 0;
+let root, chart, cs, vs, L = {}, k = [], ind = {}, coin, tf, fetched = 0, err = '';
+let timeIdx = new Map(), kbIdx = -1, hoverIdx = -1, loadingOlder = false, noOlder = false, pollT, reqId = 0, tradeLines = [], tradeKey = '';
 
 export const chartPage = {
   init(sec, params) {
     root = sec;
-    coin = normCoin(params.coin) || store.get('lastCoin', 'BTC');
-    tf = TF[params.tf] ? params.tf : store.get('lastTf', '1h');
+    setFocus(params);
+    ({ coin, tf } = focus());
     $('.body', root).innerHTML = `
       <div class="card">
         <div class="row ctl">
@@ -26,7 +29,10 @@ export const chartPage = {
           <div>${tfSeg('cTf', tf)}</div>
         </div>
         <div class="chips" aria-label="${tr('Popular coins', 'Cryptos populaires')}">${QUICK.map((c) => `<button type="button" class="chip" data-coin="${c}">${c}</button>`).join('')}</div>
-        <div class="toolbar" role="group" aria-label="${tr('Chart layers', 'Couches du graphique')}">
+        <div id="cVerdict" aria-live="polite"></div><!-- filled by analysis.js -->
+      </div>
+      <div class="card">
+        <div class="toolbar" style="margin-top:0" role="group" aria-label="${tr('Chart layers', 'Couches du graphique')}">
           ${tog('vol', 'Volume', 'rgba(169,159,194,.6)')}
           ${tog('ema20', 'EMA 20', COLORS.ema20)}
           ${tog('ema50', 'EMA 50', COLORS.ema50)}
@@ -43,15 +49,13 @@ export const chartPage = {
           <button type="button" class="iconbtn" id="zOut" aria-label="${tr('Zoom out', 'Dézoomer')}" title="${tr('Zoom out', 'Dézoomer')}">−</button>
           <button type="button" class="btn alt sm" id="zFit">${tr('Show all loaded', 'Tout afficher')}</button>
           <button type="button" class="btn alt sm" id="zLast">${tr('Jump to latest', 'Aller au plus récent')}</button>
-          <span class="spacer"></span>
-          <button type="button" class="btn sm" id="cAnalyze">${tr('Analyse this coin →', 'Analyser cette crypto →')}</button>
         </div>
         <div class="legend" id="cLegend"></div>
         <div id="cSrc"></div>
         <p class="note b-only">${tr('Tip: drag to scroll back in time, pinch or use the mouse wheel to zoom, and hover or tap a candle for its story. Older candles load automatically as you scroll left.', 'Astuce : faites glisser pour remonter dans le temps, pincez ou utilisez la molette pour zoomer, et survolez ou touchez une bougie pour son histoire. Les bougies plus anciennes se chargent automatiquement quand vous allez vers la gauche.')}</p>
       </div>
-      <div class="grid two">
-        <div class="card"><h2>${tr('How to read this chart', 'Comment lire ce graphique')}</h2>
+      <details class="card fold"><summary><h2>${tr('How to read this chart', 'Comment lire ce graphique')}</h2></summary><div class="grid two">
+        <div><h3>${tr('The candles', 'Les bougies')}</h3>
           <p>${tr(
             `Each ${term('candle', 'candle')} is one <b id="cTfWord">${TF[tf].label}</b> of trading. <span class="up">Green</span> = price closed higher than it opened. <span class="down">Red</span> = it closed lower. The thin lines (${term('wick', 'wicks')}) show the highest and lowest prices reached.`,
             `Chaque ${term('candle', 'bougie')} représente <b id="cTfWord">${TF[tf].label}</b> d’échanges. <span class="up">Vert</span> = le prix a clôturé plus haut qu’à l’ouverture. <span class="down">Rouge</span> = il a clôturé plus bas. Les traits fins (${term('wick', 'mèches')}) montrent le plus haut et le plus bas atteints.`
@@ -60,7 +64,7 @@ export const chartPage = {
           <button type="button" class="btn alt sm" data-go="academy" data-p-lesson="candle">${tr('Interactive lesson: how to read a candle', 'Leçon interactive : lire une bougie')}</button>
           ${explain('candle')}
         </div>
-        <div class="card"><h2>${tr('The lines (indicators)', 'Les lignes (indicateurs)')}</h2>
+        <div><h3>${tr('The lines (indicators)', 'Les lignes (indicateurs)')}</h3>
           <p>${tr(
             `<b style="color:${COLORS.ema20}">EMA 20</b>, <b style="color:${COLORS.ema50}">EMA 50</b> and <b style="color:${COLORS.ema200}">EMA 200</b> are moving averages: smoothed price lines over the last 20, 50 or 200 candles. Price above them suggests an up-trend.`,
             `<b style="color:${COLORS.ema20}">EMA 20</b>, <b style="color:${COLORS.ema50}">EMA 50</b> et <b style="color:${COLORS.ema200}">EMA 200</b> sont des moyennes mobiles : des lignes de prix lissées sur les 20, 50 ou 200 dernières bougies. Un prix au-dessus suggère une tendance haussière.`
@@ -69,7 +73,7 @@ export const chartPage = {
           <p style="margin-top:10px">${tr('<b>Bollinger Bands</b> (dotted) wrap the price in a channel that widens when price is wild and narrows when it is calm.', 'Les <b>bandes de Bollinger</b> (pointillés) entourent le prix d’un canal qui s’élargit quand le prix s’agite et se resserre quand il est calme.')}</p>
           ${explain('bollinger')}
         </div>
-      </div>`;
+      </div></details>`;
 
     build();
     renderLegend();
@@ -80,10 +84,7 @@ export const chartPage = {
     });
     root.querySelectorAll('.chips [data-coin]').forEach((b) => b.addEventListener('click', () => setCoin(b.dataset.coin)));
     root.querySelectorAll('input[name="cTf"]').forEach((r) =>
-      r.addEventListener('change', () => {
-        tf = segValue(root, 'cTf');
-        load();
-      })
+      r.addEventListener('change', () => setFocus({ tf: segValue(root, 'cTf') }))
     );
     root.querySelectorAll('[data-layer]').forEach((c) =>
       c.addEventListener('change', () => {
@@ -97,30 +98,19 @@ export const chartPage = {
     $('#zOut').onclick = () => zoom(1.4);
     $('#zFit').onclick = () => chart.timeScale().fitContent();
     $('#zLast').onclick = () => chart.timeScale().scrollToRealTime();
-    $('#cAnalyze').onclick = () => (location.hash = `#/analysis?coin=${coin}&tf=${tf}`);
     root.addEventListener('click', (e) => {
       if (e.target.id === 'cRetry') load();
     });
     bindKeys();
+    onFocus(follow);
+    onAccount(drawTrades);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && root && !root.hidden) poll();
     });
   },
   show(params) {
-    const c = normCoin(params.coin),
-      t = TF[params.tf] ? params.tf : null;
-    let changed = false;
-    if (c && c !== coin) {
-      coin = c;
-      $('#cCoin').value = c;
-      changed = true;
-    }
-    if (t && t !== tf) {
-      tf = t;
-      root.querySelector(`input[name="cTf"][value="${t}"]`).checked = true;
-      changed = true;
-    }
-    if (changed || !k.length) load();
+    setFocus(params);
+    follow();
     clearInterval(pollT);
     pollT = setInterval(poll, 10000);
   },
@@ -197,17 +187,38 @@ function renderLegend() {
 }
 
 function setCoin(v) {
-  const c = normCoin(v);
-  if (!c) return;
-  coin = c;
-  $('#cCoin').value = c;
+  setFocus({ coin: v });
+  $('#cCoin').value = focus().coin;
+}
+
+/** Show the coin and timeframe of the whole site, wherever they were changed. */
+function follow() {
+  const f = focus();
+  if (root.hidden || (f.coin === coin && f.tf === tf && k.length)) return;
+  ({ coin, tf } = f);
+  $('#cCoin').value = coin;
+  root.querySelector(`input[name="cTf"][value="${tf}"]`).checked = true;
   load();
+}
+
+/** Entry, stop and target of your open test trades on this coin, drawn on the chart. */
+function drawTrades() {
+  const list = openOn(coin),
+    key = coin + JSON.stringify(list.map((p) => [p.id, p.sl, p.tp]));
+  if (key === tradeKey) return;
+  tradeKey = key;
+  tradeLines.forEach((l) => cs.removePriceLine(l));
+  tradeLines = [];
+  const add = (price, color, title) => price && tradeLines.push(cs.createPriceLine({ price, color, title, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true }));
+  for (const p of list) {
+    add(p.entry, '#b69cff', tr('My buy', 'Mon achat'));
+    add(p.sl, COLORS.down, 'Stop');
+    add(p.tp, COLORS.up, tr('Target', 'Objectif'));
+  }
 }
 
 function syncUrl() {
   history.replaceState(null, '', `#/chart?coin=${coin}&tf=${tf}`);
-  store.set('lastCoin', coin);
-  store.set('lastTf', tf);
   const w = $('#cTfWord');
   if (w) w.textContent = TF[tf].label;
 }
@@ -236,7 +247,7 @@ async function load() {
   kbIdx = -1;
   noOlder = false;
   $('#cMsg').innerHTML = '';
-  $('#cInfo').innerHTML = '<div class="loading">Loading ' + esc(coin) + ' candles…</div>';
+  $('#cInfo').innerHTML = `<div class="loading">${tr('Loading candles…', 'Chargement des bougies…')}</div>`;
   try {
     const data = await getKlines(coin, tf, { limit: 500 });
     if (my !== reqId) return;
@@ -248,6 +259,7 @@ async function load() {
     const n = k.length;
     chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - (innerWidth < 600 ? 60 : 120)), to: n + 3 });
     showInfo(n - 1);
+    drawTrades();
     renderSrc();
   } catch (e) {
     if (my !== reqId) return;

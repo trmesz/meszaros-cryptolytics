@@ -141,7 +141,7 @@ export const LESSONS_FR = [
     mins: 4,
     body: `<p>La plupart des pertes des débutants ne viennent pas de mauvais indicateurs. Elles viennent des émotions :</p>
       <ul><li><b>${term('fomo', 'Le FOMO')}</b> : acheter parce que ça s’envole déjà.</li><li><b>${term('revenge', 'Le trading de revanche')}</b> : se jeter dans un nouveau trade pour rattraper une perte.</li><li><b>Déplacer le stop</b> plus loin « juste pour cette fois ».</li><li><b>L’excès de confiance</b> après quelques gains.</li></ul>
-      <div class="key"><b>Comment vous protéger :</b> la <a href="#/checklist">check-list quotidienne</a> avant chaque trade, un pourcentage de risque fixe par trade, et un <a href="#/paper">journal de trading</a> honnête où vous notez ce que vous avez ressenti.</div>`,
+      <div class="key"><b>Comment vous protéger :</b> la <a href="#/checklist">check-list quotidienne</a> avant chaque trade, un pourcentage de risque fixe par trade, et un <a href="#/signals?view=journal">journal de trading</a> honnête où vous notez ce que vous avez ressenti.</div>`,
     quiz: [
       { q: 'Vous venez de perdre un trade et vous êtes en colère. Que faire ?', a: ['Ouvrir un trade plus gros pour vous refaire', 'Faire une pause et écrire dans votre journal', 'Retirer votre stop-loss'], c: 1, why: 'Le trading de revanche est une façon classique de transformer une petite perte en grosse perte.' },
       { q: 'Le prix descend vers votre stop. Vous avez envie de le déplacer plus bas. C’est…', a: ['Une bonne gestion du risque', 'Une erreur émotionnelle courante', 'Une obligation imposée par la plateforme'], c: 1, why: 'Déplacer son stop transforme de petites pertes prévues en grosses pertes imprévues.' },
