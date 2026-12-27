@@ -145,6 +145,7 @@ function showSpace(id, params) {
     }
   current = main;
   for (const s of space) $('#page-' + s).hidden = false;
+  $('.side').classList.toggle('ready', !firstRoute);
   $$('.side a').forEach((a) => (a.dataset.page === main ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   setTitle(main);
   window.scrollTo({ top: 0, behavior: 'instant' });

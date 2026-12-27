@@ -39,7 +39,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
 body {
   margin: 0;
   background: var(--bg);
@@ -110,7 +110,7 @@ table, .candle-info .ohlc, .tfgrid, input, select, textarea, .src, .hint, .legen
 .knob { width: 36px; height: 20px; border-radius: 999px; background: var(--b2); position: relative; flex: none; transition: background-color 0.2s ease; }
 .knob::after {
   content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 999px; background: var(--m);
-  transition: translate 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
+  scale: none !important; transition: translate 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
 }
 .switch[aria-pressed='false'] { color: var(--m); }
 .switch:hover { color: var(--t); }
@@ -561,6 +561,10 @@ footer p { margin: 0 0 6px; }
   .side a { font-size: 16px; }
   .side a[aria-current='page'] { font-size: 21px; }
 }
+@media (min-width: 560px) and (max-width: 662px) {
+  #srcSum { min-width: 0; }
+  #srcSum > span:last-child { display: none; }
+}
 @media (min-width: 1024px) {
   :root { --pinned: var(--hh, 65px); }
   .logo small { display: inline; }
@@ -582,7 +586,8 @@ footer p { margin: 0 0 6px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .card, .stat, .lesson-card, .btn, .chip { transition: border-color 0.15s, background-color 0.15s; }
-  .side a { transition: font-size 0.25s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease; }
+  .side a { transition: color 0.2s ease; }
+  .side.ready a { transition: font-size 0.25s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease; }
   html { scroll-behavior: smooth; }
 }
 @media (prefers-reduced-motion: reduce) {
