@@ -7,6 +7,7 @@ import { FEE, account, equity, openPnl, openOn, pnlAt, priceOf, priceStatus, onA
 import { focus } from '../focus.js';
 import { openTicket } from '../ticket.js';
 import { TRAIL_BARS, VOTE } from '../engine.js';
+import { currency, isDollar, roundShown, shownPrice, toShown, toUsd } from '../currency.js';
 import { tr, tfShort } from '../i18n.js';
 
 let mounted = false, eqChart = null;
@@ -26,7 +27,8 @@ export function mountPaper({ bar, trades, journal }) {
       <p class="note" id="pNone">${tr('No open trade. Press “Test this trade” on a signal below, or create your own above.', 'Aucun trade ouvert. Touchez « Tester ce trade » sur un signal ci-dessous, ou créez le vôtre ci-dessus.')}</p>
       <div id="pTickSrc"></div>
       <details class="how"><summary class="linkbtn">${tr('How do test trades work?', 'Comment fonctionnent les test trades ?')}</summary><ul>
-        <li>${tr(`Pretend money, real Binance prices, ${fmtNum(FEE * 100, 1)}% fee per buy and per sell, like a real exchange. Saved only in this browser.`, `Argent fictif, vrais prix Binance, ${fmtNum(FEE * 100, 1)} % de frais à chaque achat et vente, comme sur une vraie plateforme. Enregistré uniquement dans ce navigateur.`)}</li>
+        <li>${tr(`Pretend money, real Binance prices, ${fmtNum(FEE * 100, 1)}% fee per buy and per sell, like a real exchange. Saved only in this browser.`, `Argent fictif, vrais prix Binance, ${fmtNum(FEE * 100, 1)} % de frais à chaque achat et vente, comme sur une vraie plateforme. Enregistré uniquement dans ce navigateur.`)}</li>${isDollar() ? '' : `
+        <li>${tr(`The account is kept in US dollars. The ${currency.code} amounts follow the exchange rate, so they can move even without a trade.`, `Le compte est tenu en dollars américains. Les montants en ${currency.code} suivent le taux de change : ils peuvent bouger même sans trade.`)}</li>`}
         <li>${tr('Buying and selling use a <b>fresh price</b> fetched at the moment you confirm.', 'L’achat et la vente utilisent un <b>prix frais</b> récupéré au moment où vous confirmez.')}</li>
         <li>${tr('Stops and targets are checked every 30 seconds while this site is open in any section. When you come back later, the real candles since the last check are replayed to see whether a stop or target was hit while you were away.', 'Stops et objectifs sont vérifiés toutes les 30 secondes tant que le site est ouvert, quelle que soit la section. Quand vous revenez plus tard, les vraies bougies depuis la dernière vérification sont rejouées pour voir si un stop ou un objectif a été touché en votre absence.')}</li>
         <li>${tr(`With “the stop follows the rise”, the stop moves up to the lowest price of the last ${TRAIL_BARS} candles each time a candle closes. It never moves down.`, `Avec « le stop suit la hausse », le stop remonte au plus bas des ${TRAIL_BARS} dernières bougies à chaque clôture. Il ne redescend jamais.`)}</li>
@@ -145,7 +147,7 @@ function openForm(id, act) {
     box.innerHTML = '';
     $(`[data-act="${act}"]`, el)?.focus();
   };
-  const field = (name, label, v) => `<div><label for="${name}-${esc(id)}">${label}</label><input id="${name}-${esc(id)}" name="${name}" type="number" inputmode="decimal" min="0" step="any" value="${v || ''}"></div>`;
+  const field = (name, label, v) => `<div><label for="${name}-${esc(id)}">${label}</label><input id="${name}-${esc(id)}" name="${name}" type="number" inputmode="decimal" min="0" step="any" value="${shownPrice(v)}"></div>`;
   const selling = act === 'sell',
     voting = p.trail === VOTE;
   box.innerHTML = `<form class="info" novalidate>${
@@ -156,10 +158,10 @@ function openForm(id, act) {
   const form = $('form', box),
     submit = $('[type="submit"]', form),
     msg = $('[role="status"]', form);
-  const { sl, trail } = form.elements;
+  const { sl, tp, trail } = form.elements;
   const lockStop = () => {
     sl.disabled = voting && trail.checked;
-    if (sl.disabled) sl.value = p.sl;
+    if (sl.disabled) sl.value = shownPrice(p.sl);
     trail.disabled = !(parseFloat(sl.value) > 0);
   };
   if (!selling) {
@@ -167,7 +169,9 @@ function openForm(id, act) {
     trail.addEventListener('change', lockStop);
     sl.addEventListener('input', lockStop);
   }
-  const shownStop = sl?.value;
+  const shownStop = sl?.value,
+    shownTarget = tp?.value;
+  const typed = (input) => toUsd(parseFloat(input.value) || 0);
   (selling ? submit : $('input:not(:disabled)', form)).focus();
   $('[type="button"]', form).onclick = close;
   form.addEventListener('submit', async (e) => {
@@ -181,7 +185,7 @@ function openForm(id, act) {
         if (t) toast(tr(`Sold ${t.sym} at ${usd(t.exit)}: ${fmtUsd(t.pnl)}.`, `${t.sym} vendu à ${usd(t.exit)} : ${fmtUsd(t.pnl)}.`));
         $('#pTitle').closest('summary').focus({ preventScroll: true });
       } else {
-        await setLevels(id, sl.value === shownStop ? undefined : parseFloat(sl.value) || 0, parseFloat(form.elements.tp.value) || 0, trail.checked && !trail.disabled ? p.trail || '1d' : '');
+        await setLevels(id, sl.value === shownStop ? undefined : typed(sl), tp.value === shownTarget ? p.tp : typed(tp), trail.checked && !trail.disabled ? p.trail || '1d' : '');
         close();
         toast(tr('Stop and target updated.', 'Stop et objectif mis à jour.'));
       }
@@ -273,11 +277,11 @@ function equityChart({ hist, start }) {
   const list = hist.slice().reverse();
   let eq = start,
     lastT = Math.floor((list[0].opened || list[0].ts) / 1000) - 1;
-  const data = [{ time: lastT, value: eq }];
+  const data = [{ time: lastT, value: toShown(eq) }];
   for (const x of list) {
     eq += x.pnl;
     lastT = Math.max(Math.floor(x.ts / 1000), lastT + 1);
-    data.push({ time: lastT, value: eq });
+    data.push({ time: lastT, value: toShown(eq) });
   }
   if (!eqChart) {
     eqChart = makeChart(el, { timeScale: { timeVisible: true } });
@@ -290,9 +294,10 @@ function equityChart({ hist, start }) {
       bottomFillColor2: 'rgba(248,113,113,.25)',
       lineWidth: 2,
       priceLineVisible: false,
+      priceFormat: { type: 'price', precision: currency.decimals, minMove: 1 / 10 ** currency.decimals },
     });
   }
-  eqChart._s.applyOptions({ baseValue: { type: 'price', price: start } });
+  eqChart._s.applyOptions({ baseValue: { type: 'price', price: toShown(start) } });
   eqChart._s.setData(data);
   eqChart.timeScale().fitContent();
   $('#pEqNote').textContent = tr(`Green above your starting balance (${fmtUsd(start, 0)}), red below. Open trades are not included.`, `Vert au-dessus de votre solde de départ (${fmtUsd(start, 0)}), rouge en dessous. Les trades ouverts ne sont pas inclus.`);
@@ -301,11 +306,11 @@ function equityChart({ hist, start }) {
 function resetForm() {
   const el = $('#pResetForm');
   el.innerHTML = `<div class="err" style="margin-top:12px"><p>${tr('<strong>Reset the practice account?</strong> All open trades and history will be deleted. Export a backup first if you want to keep the journal.', '<strong>Réinitialiser le compte d’entraînement ?</strong> Tous les trades ouverts et tout l’historique seront supprimés. Exportez d’abord une sauvegarde si vous voulez garder le journal.')}</p>
-    <div class="row" style="margin:8px 0"><div><label for="pStart">${tr('Starting virtual balance ($)', 'Solde fictif de départ ($)')}</label><input id="pStart" type="number" min="1" step="any" value="10000"></div></div>
+    <div class="row" style="margin:8px 0"><div><label for="pStart">${tr(`Starting virtual balance (${currency.symbol})`, `Solde fictif de départ (${currency.symbol})`)}</label><input id="pStart" type="number" min="1" step="any" value="${roundShown(10000)}"></div></div>
     <div class="flex"><button class="btn danger" type="button" id="pDoReset">${tr('Delete everything and restart', 'Tout supprimer et recommencer')}</button><button class="btn ghost" type="button" id="pNoReset">${tr('Cancel', 'Annuler')}</button></div></div>`;
   $('#pNoReset').onclick = () => (el.innerHTML = '');
   $('#pDoReset').onclick = () => {
-    const v = parseFloat($('#pStart').value);
+    const v = toUsd(parseFloat($('#pStart').value));
     if (!(v > 0)) return;
     resetAccount(v);
     el.innerHTML = '';

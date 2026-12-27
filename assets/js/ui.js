@@ -1,7 +1,20 @@
-import { $, $$, esc, store, fmtTime, ago } from './util.js';
+import { $, $$, esc, store, fmtTime, ago, reducedMotion } from './util.js';
 import { GLOSSARY } from './glossary.js';
-import { SOURCES, onStatus, getStatus, statusText } from './data.js';
+import { SOURCES, onStatus, getStatus, statusText, ensureRate, rateText } from './data.js';
+import { CURRENCIES, currency, chosenCode, hasFreshRate, isDollar, loadCurrency, setCurrency } from './currency.js';
 import { LANG, FR, tr, setLang, frType, tfShort } from './i18n.js';
+
+const RATE_WAIT = 3000;
+
+const SQUASH = {
+  scale: ['1 1', '1.7 0.72', '0.76 1.16', '1.1 0.94', '1 1'],
+  offset: [0, 0.3, 0.62, 0.82, 1],
+};
+
+function squash(button) {
+  if (reducedMotion()) return;
+  button.querySelector('.knob').animate(SQUASH, { pseudoElement: '::after', duration: 420, easing: 'ease-out' });
+}
 
 export const isBeginner = () => store.get('beginner', true) !== false;
 
@@ -10,7 +23,7 @@ export function setBeginner(on) {
   document.body.classList.toggle('pro', !on);
   const b = $('#modeBtn');
   b.setAttribute('aria-pressed', String(on));
-  $('#modeLbl').textContent = on ? tr('Beginner mode: on', 'Mode débutant : activé') : tr('Beginner mode: off', 'Mode débutant : désactivé');
+  $('#modeLbl').textContent = on ? tr('Beginner mode', 'Mode débutant') : tr('Beginner?', 'Débutant ?');
   $$('details.explain').forEach((d) => (d.open = on));
   document.dispatchEvent(new CustomEvent('modechange', { detail: { beginner: on } }));
 }
@@ -201,12 +214,15 @@ export function initChrome() {
     const md = document.querySelector('meta[name="description"]');
     if (md && md.dataset.fr) md.setAttribute('content', md.dataset.fr);
   }
-  const ls = $('#langSel');
-  ls.value = LANG;
-  ls.addEventListener('change', () => setLang(ls.value));
+  const langSel = $('#langSel');
+  langSel.dataset.lang = LANG;
+  langSel.addEventListener('click', () => setLang(FR ? 'en' : 'fr'));
 
   setBeginner(isBeginner());
-  $('#modeBtn').addEventListener('click', () => setBeginner(!isBeginner()));
+  $('#modeBtn').addEventListener('click', (e) => {
+    setBeginner(!isBeginner());
+    squash(e.currentTarget);
+  });
 
   onStatus(renderSources);
   setInterval(() => renderSources(getStatus()), 15000);
@@ -246,6 +262,42 @@ export function initChrome() {
   const setH = () => document.documentElement.style.setProperty('--hh', hdr.offsetHeight + 'px');
   setH();
   new ResizeObserver(setH).observe(hdr);
+}
+
+export async function initCurrency() {
+  const pick = $('#curPick'),
+    wanted = chosenCode();
+  const show = (code) => {
+    pick.value = code;
+    $('#curShown').textContent = code;
+  };
+  pick.innerHTML = CURRENCIES.map((c) => `<option value="${c.code}">${c.code} · ${esc(c.name)}</option>`).join('');
+  show(wanted);
+
+  if (!hasFreshRate(wanted)) {
+    await Promise.race([ensureRate(wanted).catch(() => {}), new Promise((done) => setTimeout(done, RATE_WAIT))]);
+    loadCurrency();
+  }
+  if (currency.code !== wanted) {
+    show(currency.code);
+    toast(tr(`No ${wanted} exchange rate right now: amounts are shown in US dollars.`, `Pas de taux de change pour ${wanted} en ce moment : les montants sont affichés en dollars américains.`));
+  }
+  $('#srcRate').hidden = isDollar();
+  $('#srcRate').textContent = tr('Exchange rate: ', 'Taux de change : ') + rateText();
+
+  pick.addEventListener('change', async () => {
+    const code = pick.value;
+    show(code);
+    pick.disabled = true;
+    try {
+      await ensureRate(code);
+      setCurrency(code);
+    } catch (e) {
+      show(currency.code);
+      pick.disabled = false;
+      toast(e.message);
+    }
+  });
 }
 
 export function coinField(id, label, value = 'BTC', hint = tr('Type a coin symbol, e.g. BTC, ETH, SOL.', 'Tapez le symbole d’une crypto, par ex. BTC, ETH, SOL.')) {

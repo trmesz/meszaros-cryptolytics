@@ -1,8 +1,8 @@
-import { esc, clamp } from './util.js';
+import { esc, clamp, fmtShownPrice } from './util.js';
 import { candleStory, COLORS } from './chartkit.js';
-import { tr, FR } from './i18n.js';
+import { withSymbol } from './currency.js';
+import { tr } from './i18n.js';
 
-const $n = (n) => (FR ? `${n}\u00a0$` : `$${n}`);
 const PRESET_LABEL = { 'Strong buyers': tr('Strong buyers', 'Acheteurs forts'), 'Strong sellers': tr('Strong sellers', 'Vendeurs forts'), 'Doji (indecision)': tr('Doji (indecision)', 'Doji (indécision)'), Hammer: tr('Hammer', 'Marteau'), 'Shooting star': tr('Shooting star', 'Étoile filante') };
 
 const PRESETS = {
@@ -19,7 +19,7 @@ const CHALLENGES = [
   { id: 'hammer', t: tr('Make a hammer: small body near the top, long lower wick.', 'Faites un marteau : petit corps en haut, longue mèche basse.'), ok: (v) => { const b = Math.abs(v.c - v.o), r = v.h - v.l; return r > 0 && b > 0 && b / r < 0.35 && Math.min(v.o, v.c) - v.l >= 2 * b && v.h - Math.max(v.o, v.c) <= b; } },
 ];
 
-const Y0 = 24, Y1 = 316;
+const Y0 = 24, Y1 = 316, LINE = 14;
 const y = (p) => Y1 - (p / 100) * (Y1 - Y0);
 const pFromY = (yy) => clamp(Math.round(((Y1 - yy) / (Y1 - Y0)) * 100), 1, 100);
 
@@ -48,13 +48,13 @@ export function mountCandleLab(el) {
   const svg = el.querySelector('#clSvg');
 
   let g = '';
-  for (let p = 0; p <= 100; p += 20) g += `<line x1="40" x2="310" y1="${y(p)}" y2="${y(p)}" stroke="#1d1730"/><text x="34" y="${y(p) + 4}" fill="#a99fc2" font-size="11" text-anchor="end">${$n(p)}</text>`;
+  for (let p = 0; p <= 100; p += 20) g += `<line x1="40" x2="310" y1="${y(p)}" y2="${y(p)}" stroke="#1d1730"/><text x="30" y="${y(p) + 4}" fill="#a99fc2" font-size="11" text-anchor="end">${p}</text>`;
   svg.querySelector('#clGrid').innerHTML = g;
 
   const H = {
     h: { label: tr('High', 'Plus haut'), x: 165, desc: tr('Highest price reached', 'Prix le plus haut atteint') },
-    o: { label: tr('Open', 'Ouverture'), x: 90, desc: tr('First price of the period', 'Premier prix de la période') },
-    c: { label: tr('Close', 'Clôture'), x: 240, desc: tr('Last price of the period', 'Dernier prix de la période') },
+    o: { label: tr('Open', 'Ouverture'), x: 67, desc: tr('First price of the period', 'Premier prix de la période') },
+    c: { label: tr('Close', 'Clôture'), x: 272, desc: tr('Last price of the period', 'Dernier prix de la période') },
     l: { label: tr('Low', 'Plus bas'), x: 165, desc: tr('Lowest price reached', 'Prix le plus bas atteint') },
   };
   svg.querySelector('#clHandles').innerHTML = Object.entries(H)
@@ -62,7 +62,7 @@ export function mountCandleLab(el) {
       ([k, d]) => `<g class="handle" data-k="${k}" tabindex="0" role="slider" aria-label="${tr(`${d.label} price`, `Prix : ${d.label.toLowerCase()}`)}" aria-valuemin="1" aria-valuemax="100">
         <line class="lead" stroke="#6d5aa8" stroke-dasharray="3 3"/>
         <circle class="hit" r="22"/><circle class="vis" r="10" fill="#b69cff" stroke="#06050a" stroke-width="2"/>
-        <text class="lbl" font-size="12" font-weight="700" fill="#ece9f5"></text></g>`
+        <text class="lbl" font-size="12" font-weight="700" fill="#ece9f5" text-anchor="middle"></text></g>`
     )
     .join('');
 
@@ -74,9 +74,9 @@ export function mountCandleLab(el) {
     svg.querySelector('#clCandle').innerHTML = `
       <line x1="165" x2="165" y1="${y(v.h)}" y2="${y(v.l)}" stroke="${col}" stroke-width="4" stroke-linecap="round"/>
       <rect x="135" y="${y(top)}" width="60" height="${bodyH}" rx="4" fill="${col}"/>
-      ${v.h - top >= 6 ? `<text x="176" y="${(y(v.h) + y(top)) / 2 + 4}" fill="#a99fc2" font-size="11">upper wick</text>` : ''}
-      ${bot - v.l >= 6 ? `<text x="176" y="${(y(bot) + y(v.l)) / 2 + 4}" fill="#a99fc2" font-size="11">lower wick</text>` : ''}
-      ${bodyH >= 22 ? `<text x="165" y="${y(top) + bodyH / 2 + 4}" fill="#06050a" font-size="12" font-weight="700" text-anchor="middle">body</text>` : ''}`;
+      ${v.h - top >= 6 ? `<text x="176" y="${(y(v.h) + y(top)) / 2 + 4}" fill="#a99fc2" font-size="11">${tr('upper wick', 'mèche haute')}</text>` : ''}
+      ${bot - v.l >= 6 ? `<text x="176" y="${(y(bot) + y(v.l)) / 2 + 4}" fill="#a99fc2" font-size="11">${tr('lower wick', 'mèche basse')}</text>` : ''}
+      ${bodyH >= 22 ? `<text x="165" y="${y(top) + bodyH / 2 + 4}" fill="#06050a" font-size="12" font-weight="700" text-anchor="middle">${tr('body', 'corps')}</text>` : ''}`;
     for (const [k, d] of Object.entries(H)) {
       const hEl = svg.querySelector(`.handle[data-k="${k}"]`);
       const hx = d.x, hy = y(v[k]);
@@ -91,26 +91,24 @@ export function mountCandleLab(el) {
         c.setAttribute('cx', hx);
         c.setAttribute('cy', hy);
       });
-      const t = hEl.querySelector('.lbl');
-      const lx = k === 'o' ? hx - 16 : k === 'c' ? hx + 16 : hx + 16;
-      t.setAttribute('x', k === 'o' ? hx - 16 : lx);
-      t.setAttribute('y', k === 'h' ? hy - 14 : k === 'l' ? hy + 24 : hy + 4);
-      t.setAttribute('text-anchor', k === 'o' ? 'end' : k === 'h' || k === 'l' ? 'middle' : 'start');
-      if (k === 'h' || k === 'l') t.setAttribute('x', hx);
-      t.textContent = `${d.label} ${$n(v[k])}`;
+      const price = withSymbol(v[k]);
+      const lines = k === 'h' || k === 'l' ? [`${d.label} ${price}`] : [d.label, price];
+      const below = k === 'l' || k === (up ? 'c' : 'o');
+      const firstLine = below ? hy + 24 : hy - LINE * lines.length;
+      hEl.querySelector('.lbl').innerHTML = lines.map((line, i) => `<tspan x="${hx}" y="${firstLine + LINE * i}">${line}</tspan>`).join('');
       hEl.setAttribute('aria-valuenow', v[k]);
-      hEl.setAttribute('aria-valuetext', $n(v[k]));
+      hEl.setAttribute('aria-valuetext', price);
     }
     el.querySelector('#clVals').innerHTML = ['o', 'h', 'l', 'c']
-      .map((k) => `<div><span class="muted" style="font-size:12px">${H[k].label} · ${H[k].desc}</span><b>$${v[k]}</b></div>`)
+      .map((k) => `<div><span class="muted" style="font-size:12px">${H[k].label} · ${H[k].desc}</span><b>${withSymbol(v[k])}</b></div>`)
       .join('');
-    const st = candleStory({ ...v, closed: true }, tr('in this period', 'sur cette période'));
+    const st = candleStory({ ...v, closed: true }, tr('in this period', 'sur cette période'), { price: fmtShownPrice });
     const body = Math.abs(v.c - v.o), range = v.h - v.l;
     el.querySelector('#clStory').innerHTML = `<p style="margin:0 0 6px"><b class="${up ? 'up' : 'down'}">${up ? tr('Green (rising) candle', 'Bougie verte (haussière)') : tr('Red (falling) candle', 'Bougie rouge (baissière)')}${tr(':', ' :')}</b> ${esc(st.head)}</p>
       <p style="margin:0 0 6px">${esc(st.lines[1] || '')}</p>
       <p class="note" style="margin:0">${tr(
-        `Body ${$n(body)} of a ${$n(range)} total range (${range ? Math.round((body / range) * 100) : 0}%).`,
-        `Corps de ${$n(body)} sur une amplitude totale de ${$n(range)} (${range ? Math.round((body / range) * 100) : 0} %).`
+        `Body ${withSymbol(body)} of a ${withSymbol(range)} total range (${range ? Math.round((body / range) * 100) : 0}%).`,
+        `Corps de ${withSymbol(body)} sur une amplitude totale de ${withSymbol(range)} (${range ? Math.round((body / range) * 100) : 0} %).`
       )} ${
         up
           ? tr('Close above open, so the body is green.', 'Clôture au-dessus de l’ouverture : le corps est vert.')

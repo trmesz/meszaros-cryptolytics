@@ -1,5 +1,6 @@
 import * as LWC from '../../vendor/lightweight-charts/lightweight-charts.standalone.production.mjs';
 import { fmtPrice, fmtPct, fmtNum, fmtTime, TF, isNum } from './util.js';
+import { currency, toShown } from './currency.js';
 import { tr, LOCALE } from './i18n.js';
 
 export { LWC };
@@ -39,9 +40,11 @@ function crossTime(time) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function priceFormatFor(p) {
+export function priceFormatFor(usdPrice) {
+  const p = toShown(usdPrice);
   let dec;
-  if (!isNum(p) || p >= 100) dec = 2;
+  if (p >= 1000 && !currency.decimals) dec = 0;
+  else if (!isNum(p) || p >= 100) dec = 2;
   else if (p >= 1) dec = 4;
   else dec = Math.min(10, Math.max(4, 3 - Math.floor(Math.log10(p))));
   const nf = new Intl.NumberFormat('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -90,8 +93,10 @@ export function lineData(k, arr) {
   return out;
 }
 
+export const priceLineData = (k, arr) => lineData(k, arr.map((v) => (v == null ? null : toShown(v))));
+
 export function candleData(k) {
-  return k.map((x) => ({ time: toSec(x.t), open: x.o, high: x.h, low: x.l, close: x.c }));
+  return k.map((x) => ({ time: toSec(x.t), open: toShown(x.o), high: toShown(x.h), low: toShown(x.l), close: toShown(x.c) }));
 }
 
 export function volumeData(k) {
@@ -99,6 +104,7 @@ export function volumeData(k) {
 }
 
 export function candleStory(k, tf, ctx = {}) {
+  const price = ctx.price || fmtPrice;
   const the = TF[tf] ? TF[tf].the : tf || tr('in this period', 'sur cette période');
   const chg = k.o ? ((k.c - k.o) / k.o) * 100 : 0;
   const range = k.h - k.l;
@@ -119,8 +125,8 @@ export function candleStory(k, tf, ctx = {}) {
   const sw = fmtPct(rangePct, 1, false);
   lines.push(
     tr(
-      `It opened at ${fmtPrice(k.o)} and ${live ? 'is currently at' : 'closed at'} ${fmtPrice(k.c)}. Along the way it reached a high of ${fmtPrice(k.h)} and a low of ${fmtPrice(k.l)} (a ${sw} swing).`,
-      `Il a ouvert à ${fmtPrice(k.o)} et ${live ? 'est actuellement à' : 'a clôturé à'} ${fmtPrice(k.c)}. Entre-temps, il a atteint un plus haut de ${fmtPrice(k.h)} et un plus bas de ${fmtPrice(k.l)} (une amplitude de ${sw}).`
+      `It opened at ${price(k.o)} and ${live ? 'is currently at' : 'closed at'} ${price(k.c)}. Along the way it reached a high of ${price(k.h)} and a low of ${price(k.l)} (a ${sw} swing).`,
+      `Il a ouvert à ${price(k.o)} et ${live ? 'est actuellement à' : 'a clôturé à'} ${price(k.c)}. Entre-temps, il a atteint un plus haut de ${price(k.h)} et un plus bas de ${price(k.l)} (une amplitude de ${sw}).`
     )
   );
 
@@ -133,13 +139,13 @@ export function candleStory(k, tf, ctx = {}) {
     );
   else if (lower >= 2 * body && upper <= Math.max(body, range * 0.15))
     pattern = tr(
-      `Long lower wick: sellers pushed price down to ${fmtPrice(k.l)}, but buyers pushed it back up before the ${live ? 'end' : 'close'}.`,
-      `Longue mèche basse : les vendeurs ont poussé le prix jusqu’à ${fmtPrice(k.l)}, mais les acheteurs l’ont fait remonter avant ${live ? 'la fin' : 'la clôture'}.`
+      `Long lower wick: sellers pushed price down to ${price(k.l)}, but buyers pushed it back up before the ${live ? 'end' : 'close'}.`,
+      `Longue mèche basse : les vendeurs ont poussé le prix jusqu’à ${price(k.l)}, mais les acheteurs l’ont fait remonter avant ${live ? 'la fin' : 'la clôture'}.`
     );
   else if (upper >= 2 * body && lower <= Math.max(body, range * 0.15))
     pattern = tr(
-      `Long upper wick: buyers pushed price up to ${fmtPrice(k.h)}, but sellers pushed it back down.`,
-      `Longue mèche haute : les acheteurs ont poussé le prix jusqu’à ${fmtPrice(k.h)}, mais les vendeurs l’ont fait redescendre.`
+      `Long upper wick: buyers pushed price up to ${price(k.h)}, but sellers pushed it back down.`,
+      `Longue mèche haute : les acheteurs ont poussé le prix jusqu’à ${price(k.h)}, mais les vendeurs l’ont fait redescendre.`
     );
   else if (body / range > 0.8)
     pattern = rising

@@ -5,6 +5,7 @@ import { focus, setFocus } from './focus.js';
 import { checklistStatus, autoTick, onChecklist } from './pages/checklist.js';
 import { account, equity, buy, orderProblems, amountForRisk, pnlAt, qtyFor, openOn, toCents, lbl, EMOTIONS, IDEA_SOURCES } from './account.js';
 import { TRAIL_BARS, VOTE, VOTE_MAX_SHARE } from './engine.js';
+import { currency, shownAmount, shownPrice, toUsd } from './currency.js';
 import { tr, tfShort } from './i18n.js';
 
 const EXITS = { 3: [3, 6], 5: [5, 10], 10: [10, 20] };
@@ -17,9 +18,10 @@ const riskPct = () => {
   const r = store.get('risk', {})?.rPct;
   return r > 0 ? r : 1;
 };
-const num = (id) => parseFloat($(id).value);
+const num = (id) => toUsd(parseFloat($(id).value));
 const level = (id) => num(id) || 0;
-const put = (id, v) => ($(id).value = v ? +(+v).toPrecision(8) : '');
+const put = (id, v, digits) => ($(id).value = shownPrice(v, digits));
+const putAmount = (v) => ($('#tAmt').value = shownAmount(v));
 
 function build() {
   const opts = (list) => `<option value="">${tr('Prefer not to say', 'Non précisé')}</option>` + list.map((e) => `<option value="${esc(e)}">${esc(lbl(e))}</option>`).join('');
@@ -40,7 +42,7 @@ function build() {
         <div class="chips" role="group" aria-label="${tr('Preset amounts', 'Montants prédéfinis')}"><button type="button" class="chip" data-size="risk"></button>${SHARES.map(
           (s) => `<button type="button" class="chip" data-size="${s}" title="${tr(`${s}% of the cash left`, `${s} % de l’argent disponible`)}">${s === 100 ? 'Max' : s + ' %'}</button>`
         ).join('')}</div>
-        <label for="tAmt">${tr('Amount ($)', 'Montant ($)')}</label><input id="tAmt" type="number" inputmode="decimal" min="1" step="any" autocomplete="off" aria-describedby="tAmt-h"><div class="hint" id="tAmt-h"></div>
+        <label for="tAmt">${tr(`Amount (${currency.symbol})`, `Montant (${currency.symbol})`)}</label><input id="tAmt" type="number" inputmode="decimal" min="1" step="any" autocomplete="off" aria-describedby="tAmt-h"><div class="hint" id="tAmt-h"></div>
         <button type="button" class="linkbtn" id="tRisk">${tr('Work it out in the risk calculator', 'Détailler dans le calculateur de risque')}</button>
       </section>
       <details class="tk-journal"><summary>${tr('3. Journal: why this trade?', '3. Journal : pourquoi ce trade ?')} <span class="muted">${tr('(optional)', '(facultatif)')}</span></summary>
@@ -54,7 +56,7 @@ function build() {
   document.body.appendChild(dlg);
 
   $('#tClose').onclick = closeTicket;
-  $('#tRisk').onclick = () => go('risk', { coin: T.sym, en: T.price || '', sl: $('#tSl').value, tp: $('#tTp').value, trail: trailing() ? T.trail : '' });
+  $('#tRisk').onclick = () => go('risk', { coin: T.sym, en: T.price || '', sl: level('#tSl') || '', tp: level('#tTp') || '', trail: trailing() ? T.trail : '' });
   $('#tCheck').onclick = () => {
     tickPlan();
     go('checklist');
@@ -103,7 +105,8 @@ export function openTicket({ sym = focus().coin, sl = 0, tp = 0, trail = '', amt
   $('#tSrc').value = source;
   put('#tSl', 0);
   put('#tTp', 0);
-  put('#tAmt', amt > 0 ? toCents(Math.min(amt, account().cash)) : 0);
+  if (amt > 0) putAmount(Math.min(amt, account().cash));
+  else $('#tAmt').value = '';
   $('#tTrail').checked = false;
   $('.tk-journal', dlg).open = isBeginner();
   $('#tMsg').hidden = true;
@@ -167,8 +170,8 @@ function applyExits() {
     $('#tTrail').checked = T.sig.trail;
   } else if (EXITS[T.lv] && T.price) {
     const [s, t] = EXITS[T.lv];
-    $('#tSl').value = +(T.price * (1 - s / 100)).toPrecision(6);
-    $('#tTp').value = +(T.price * (1 + t / 100)).toPrecision(6);
+    put('#tSl', T.price * (1 - s / 100), 6);
+    put('#tTp', T.price * (1 + t / 100), 6);
     $('#tTrail').checked = false;
   }
 }
@@ -181,8 +184,8 @@ function sync() {
     pct = riskPct(),
     voting = T.trail === VOTE && trailing();
   if (T.size === 'risk') {
-    if (price && sl > 0 && sl < price) $('#tAmt').value = amountForRisk(price, sl, pct, voting ? VOTE_MAX_SHARE : undefined);
-  } else if (T.size) $('#tAmt').value = toCents((cash * T.size) / 100);
+    if (price && sl > 0 && sl < price) putAmount(amountForRisk(price, sl, pct, voting ? VOTE_MAX_SHARE : undefined));
+  } else if (T.size) putAmount(toCents((cash * T.size) / 100));
   const amt = num('#tAmt');
   const bad = orderProblems({ amt, sl, tp, price });
 

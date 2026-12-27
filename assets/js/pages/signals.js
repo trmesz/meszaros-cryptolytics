@@ -5,6 +5,7 @@ import { analyzeCandles, verdict, levels, trackRecord, testNote, usesVote, barsF
 import { onAccount, refreshPrices, candleStart } from '../account.js';
 import { openTicket } from '../ticket.js';
 import { mountPaper, renderPaper, showTrade, heldHtml } from './paper.js';
+import { sample } from '../currency.js';
 import { tr, tfShort, LOCALE } from '../i18n.js';
 
 const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
@@ -73,8 +74,8 @@ export const signals = {
         <details><summary class="linkbtn">${tr('Full rule book', 'Règlement complet')}</summary><ol>${RULEBOOK.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details>
         ${explainText(
           tr(
-            `<p><b>R</b> is the amount you risk on one trade (entry minus stop). Winning “1.5R” on a $10 risk means +$15. Losing “1R” means −$10. Thinking in R lets you compare trades of any size. See ${term('rr', 'risk/reward')}.</p>`,
-            `<p><b>R</b> est le montant que vous risquez sur un trade (entrée moins stop). Gagner « 1,5R » avec un risque de 10 $, c’est +15 $. Perdre « 1R », c’est −10 $. Raisonner en R permet de comparer des trades de toutes tailles. Voir ${term('rr', 'rapport risque/rendement')}.</p>`
+            `<p><b>R</b> is the amount you risk on one trade (entry minus stop). Winning “1.5R” on a ${sample(10)} risk means +${sample(15)}. Losing “1R” means −${sample(10)}. Thinking in R lets you compare trades of any size. See ${term('rr', 'risk/reward')}.</p>`,
+            `<p><b>R</b> est le montant que vous risquez sur un trade (entrée moins stop). Gagner « 1,5R » avec un risque de ${sample(10)}, c’est +${sample(15)}. Perdre « 1R », c’est −${sample(10)}. Raisonner en R permet de comparer des trades de toutes tailles. Voir ${term('rr', 'rapport risque/rendement')}.</p>`
           ),
           tr('What is “R”?', 'Qu’est-ce que « R » ?')
         )}
@@ -258,7 +259,7 @@ function badge(dir) {
 
 function flags(x) {
   const f = [];
-  if (x.coin.qv < THIN) f.push(`<span class="chip warn" title="${tr('Less than $10M traded in 24h', 'Moins de 10 M$ échangés en 24h')}">${tr('⚠ thin trading', '⚠ peu d’échanges')}</span>`);
+  if (x.coin.qv < THIN) f.push(`<span class="chip warn" title="${tr(`Less than ${fmtBig(THIN).short} traded in 24h`, `Moins de ${fmtBig(THIN).short} échangés en 24h`)}">${tr('⚠ thin trading', '⚠ peu d’échanges')}</span>`);
   if (x.r.atrPct > HIGH_VOL[x.r.tf]) f.push(`<span class="chip warn" title="${tr('ATR above the normal range for this timeframe', 'ATR au-dessus de la normale pour cette unité de temps')}">${tr('⚠ very volatile', '⚠ très volatile')}</span>`);
   return f.join(' ');
 }

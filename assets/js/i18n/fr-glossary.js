@@ -1,7 +1,9 @@
+import { currency, isDollar, sample } from '../currency.js';
+
 export const GLOSSARY_FR = {
   price: {
     term: 'Prix',
-    short: 'Le dernier prix réellement payé pour la crypto sur la plateforme. Ici, il est exprimé en USDT, une crypto qui suit le dollar américain.',
+    short: `Le dernier prix réellement payé pour la crypto sur la plateforme. Binance l’exprime en USDT, une crypto qui suit le dollar américain.${isDollar() ? '' : ` Ce site le convertit en ${currency.code}.`}`,
     more: 'Les prix bougent à chaque seconde, car acheteurs et vendeurs échangent sans arrêt. Le prix affiché est celui de la dernière transaction : ce n’est pas une promesse que vous obtiendrez exactement ce prix.',
     aka: ['cours', 'price', 'valeur'],
   },
@@ -19,15 +21,15 @@ export const GLOSSARY_FR = {
   },
   mcap: {
     term: 'Capitalisation',
-    short: 'Prix × nombre de pièces en circulation. Elle indique la « taille » en dollars d’une crypto, ou de tout le marché.',
+    short: 'Prix × nombre de pièces en circulation. Elle indique la « taille » d’une crypto, ou de tout le marché.',
     more: 'La capitalisation totale additionne toutes les cryptos. Si elle baisse, la plupart des cryptos perdent de la valeur. Ce n’est pas de l’argent liquide disponible : on ne pourrait pas tout vendre à ce prix.',
-    example: 'Une crypto à 2 $ avec 1 milliard de pièces en circulation a une capitalisation de 2 milliards de dollars.',
+    example: `Une crypto à ${sample(2)} avec 1 milliard de pièces en circulation a une capitalisation de ${sample(2, 'milliards')}.`,
     aka: ['market cap', 'capitalisation boursière', 'mcap'],
   },
   volume: {
     term: 'Volume',
     short: 'La quantité échangée sur une période. Un volume élevé signifie que beaucoup de gens sont actifs. Un mouvement avec beaucoup de volume est pris plus au sérieux qu’un mouvement avec peu de volume.',
-    more: 'Sur le graphique, chaque barre sous une bougie montre combien de pièces ont changé de main pendant cette bougie. Le « volume sur 24 h » est la valeur en dollars échangée sur la dernière journée.',
+    more: 'Sur le graphique, chaque barre sous une bougie montre combien de pièces ont changé de main pendant cette bougie. Le « volume sur 24 h » est la valeur échangée sur la dernière journée.',
     aka: ['volume d’échange', 'trading volume', 'vol'],
   },
   btcdom: {
@@ -124,7 +126,7 @@ export const GLOSSARY_FR = {
   atr: {
     term: 'ATR (Average True Range)',
     short: 'De combien le prix bouge habituellement en une bougie (moyenne sur 14 bougies). Il mesure la volatilité, pas la direction.',
-    more: 'L’ATR aide à placer un stop-loss en dehors du « bruit » normal. Si le BTC bouge de 800 $ par heure en moyenne, un stop placé à 100 $ sera touché par le hasard.',
+    more: `L’ATR aide à placer un stop-loss en dehors du « bruit » normal. Si le BTC bouge de ${sample(800)} par heure en moyenne, un stop placé à ${sample(100)} sera touché par le hasard.`,
     example: 'ATR de 2,5 % en 1h : une bougie horaire moyenne couvre environ 2,5 % du prix.',
     aka: ['average true range', 'amplitude moyenne', 'volatilité moyenne'],
   },
@@ -142,7 +144,7 @@ export const GLOSSARY_FR = {
     term: 'Stop-loss',
     short: 'Un prix fixé à l’avance où vous vendrez pour limiter votre perte si le trade tourne mal. C’est votre sortie de secours.',
     more: 'Placez-le là où votre idée est prouvée fausse, pas là où « ça fait mal ». Dans un marché rapide, le prix de vente réel peut être moins bon que le stop (glissement).',
-    example: 'Achat à 100 $, stop à 95 $ : vous prévoyez de perdre au maximum environ 5 % de cette position.',
+    example: `Achat à ${sample(100)}, stop à ${sample(95)} : vous prévoyez de perdre au maximum environ 5 % de cette position.`,
     aka: ['stop', 'stop loss', 'sl', 'seuil de perte', 'ordre stop'],
   },
   takeprofit: {
@@ -152,7 +154,7 @@ export const GLOSSARY_FR = {
   },
   rr: {
     term: 'Rapport risque/rendement',
-    short: 'Ce que vous pourriez gagner comparé à ce que vous pourriez perdre. 1:2 signifie que vous risquez 1 $ pour tenter d’en gagner 2.',
+    short: `Ce que vous pourriez gagner comparé à ce que vous pourriez perdre. 1:2 signifie que vous risquez ${sample(1)} pour tenter de gagner ${sample(2)}.`,
     more: 'Avec 1:2, il suffit d’avoir raison environ 1 fois sur 3 pour être à l’équilibre (avant frais). Avec 1:0,5, il faudrait avoir raison environ 2 fois sur 3.',
     aka: ['risque rendement', 'risk reward', 'r:r', 'ratio', 'r multiple', 'risque/récompense'],
   },
@@ -164,7 +166,7 @@ export const GLOSSARY_FR = {
   position: {
     term: 'Taille de position',
     short: 'La quantité de crypto que vous achetez. Les bons traders choisissent la taille selon ce qu’ils acceptent de perdre, pas selon ce qu’ils espèrent gagner.',
-    example: 'Compte de 1 000 $, risque de 1 % = 10 $. Le stop est 5 % sous l’entrée, donc la position = 10 $ ÷ 5 % = 200 $.',
+    example: `Compte de ${sample(1000)}, risque de 1 % = ${sample(10)}. Le stop est 5 % sous l’entrée, donc la position = ${sample(10)} ÷ 5 % = ${sample(200)}.`,
     aka: ['taille', 'position sizing', 'size', 'combien acheter'],
   },
   riskpct: {
@@ -220,7 +222,7 @@ export const GLOSSARY_FR = {
   },
   dca: {
     term: 'Investissement programmé (DCA)',
-    short: 'Acheter un montant fixe à intervalles réguliers (par exemple 50 $ chaque semaine), quel que soit le prix, au lieu de chercher le moment parfait.',
+    short: `Acheter un montant fixe à intervalles réguliers (par exemple ${sample(50)} chaque semaine), quel que soit le prix, au lieu de chercher le moment parfait.`,
     aka: ['dca', 'dollar cost averaging', 'achat récurrent', 'achats réguliers', 'lissage'],
   },
   fomo: {

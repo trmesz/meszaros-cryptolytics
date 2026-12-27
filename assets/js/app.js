@@ -1,4 +1,4 @@
-import { initChrome, registerSpace, registerPanel, startRouter } from './ui.js';
+import { initChrome, initCurrency, registerSpace, registerPanel, startRouter } from './ui.js';
 import { getUniverse, cachedCoinList } from './data.js';
 import { home } from './pages/home.js';
 import { feargreed } from './pages/feargreed.js';
@@ -15,6 +15,7 @@ import { store } from './util.js';
 
 document.getElementById('bootWarn')?.remove();
 initChrome();
+await initCurrency();
 
 registerSpace({ home, feargreed });
 registerSpace({ chart: chartPage, analysis, whatif });

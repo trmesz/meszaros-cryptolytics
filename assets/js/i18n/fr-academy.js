@@ -1,3 +1,4 @@
+import { currency, isDollar, sample, withSymbol } from '../currency.js';
 import { term } from '../ui.js';
 
 export const LESSONS_FR = [
@@ -6,7 +7,7 @@ export const LESSONS_FR = [
     title: 'Ce que vous avez sous les yeux',
     mins: 3,
     body: `<p>Une cryptomonnaie est un actif numérique que l’on peut acheter et vendre sur une ${term('exchange', 'plateforme d’échange')}. Son prix, c’est simplement <b>le dernier prix sur lequel deux personnes se sont mises d’accord</b>. Il n’existe pas de prix officiel : il change à chaque seconde, parce que les acheteurs et les vendeurs échangent sans arrêt.</p>
-      <p>Sur ce site, les prix viennent de Binance et sont exprimés en ${term('usdt', 'USDT')}, une crypto conçue pour valoir environ 1 $. Donc « BTC 95 000 » veut dire qu’un bitcoin s’est échangé en dernier pour environ 95 000 $.</p>
+      <p>Sur ce site, les prix viennent de Binance et sont exprimés en ${term('usdt', 'USDT')}, une crypto conçue pour valoir environ 1 $.${isDollar() ? '' : ` Ils sont ensuite convertis en ${currency.code}.`} Donc « BTC 95 000 » veut dire qu’un bitcoin s’est échangé en dernier pour environ ${withSymbol('95 000')}.</p>
       <div class="key"><b>À retenir :</b> la crypto s’échange 24 h/24, 7 j/7, et peut bouger de 10 % en une journée. C’est pour ça que tout, dans cette appli, commence par le <i>risque</i>, et pas par le gain.</div>
       <p>Vous allez croiser trois sortes de chiffres :</p><ul><li><b>Les prix</b> (ce que coûte une crypto maintenant),</li><li><b>Les variations</b> (de combien elle a bougé, par exemple +3 % en 24 h),</li><li><b>Les indicateurs</b> (des formules calculées à partir des prix passés, comme le ${term('rsi', 'RSI')}). Les indicateurs décrivent le passé ; ils ne voient pas l’avenir.</li></ul>`,
     quiz: [
@@ -25,7 +26,7 @@ export const LESSONS_FR = [
       <li>Une longue mèche veut dire que le prix est allé jusque-là, mais qu’il a été repoussé. C’est le signe d’un bras de fer entre acheteurs et vendeurs.</li></ul>
       <p><b>Essayez :</b> faites glisser les poignées ci-dessous et regardez l’explication changer.</p>`,
     quiz: [
-      { q: 'Une bougie a ouvert à 50 $ et clôturé à 60 $. De quelle couleur est-elle ?', a: ['Verte (hausse)', 'Rouge (baisse)', 'Impossible à dire'], c: 0, why: 'Une clôture au-dessus de l’ouverture donne une bougie en hausse (verte).' },
+      { q: `Une bougie a ouvert à ${sample(50)} et clôturé à ${sample(60)}. De quelle couleur est-elle ?`, a: ['Verte (hausse)', 'Rouge (baisse)', 'Impossible à dire'], c: 0, why: 'Une clôture au-dessus de l’ouverture donne une bougie en hausse (verte).' },
       { q: 'Que signifie une longue mèche haute ?', a: ['Le prix n’est jamais monté aussi haut', 'Les acheteurs ont fait monter le prix, mais les vendeurs l’ont fait redescendre', 'La bougie est cassée'], c: 1, why: 'La mèche montre que le prix a atteint ce sommet, mais qu’il n’y est pas resté.' },
       { q: 'L’ouverture et la clôture sont presque égales, avec de longues mèches des deux côtés. On appelle ça…', a: ['Un marteau', 'Un doji (indécision)', 'Une cassure'], c: 1, why: 'Un doji montre que ni les acheteurs ni les vendeurs n’ont gagné la période.' },
     ],
@@ -88,10 +89,10 @@ export const LESSONS_FR = [
     mins: 5,
     body: `<p>Un ${term('stoploss', 'stop-loss')}, c’est votre sortie prévue à l’avance si vous vous trompez. Placez-le là où votre idée est démentie, par exemple sous un creux récent, et non à un « je peux supporter 5 % » choisi au hasard.</p>
       <p>Ensuite, choisissez la ${term('position', 'taille de position')} en fonction de ce que vous acceptez de perdre :</p>
-      <div class="key"><b>La formule :</b> Position = (Compte × Risque %) ÷ Distance du stop %.<br>Exemple : compte de 1 000 $, risque de 1 % = 10 $. Le stop est 5 % sous l’entrée. Position = 10 $ ÷ 5 % = <b>200 $</b>. Si le stop est touché, vous perdez environ 10 $, pas 200 $.</div>
+      <div class="key"><b>La formule :</b> Position = (Compte × Risque %) ÷ Distance du stop %.<br>Exemple : compte de ${sample(1000)}, risque de 1 % = ${sample(10)}. Le stop est 5 % sous l’entrée. Position = ${sample(10)} ÷ 5 % = <b>${sample(200)}</b>. Si le stop est touché, vous perdez environ ${sample(10)}, pas ${sample(200)}.</div>
       <p>Le <a href="#/risk">calculateur de risque</a> fait ce calcul pour vous, frais compris.</p>`,
     quiz: [
-      { q: 'Compte de 2 000 $, risque de 1 %, stop 10 % sous l’entrée. Combien devriez-vous acheter ?', a: ['2 000 $', '200 $', '20 $'], c: 1, why: '1 % de 2 000 $ = 20 $ de risque. 20 $ ÷ 10 % = une position de 200 $.' },
+      { q: `Compte de ${sample(2000)}, risque de 1 %, stop 10 % sous l’entrée. Combien devriez-vous acheter ?`, a: [sample(2000), sample(200), sample(20)], c: 1, why: `1 % de ${sample(2000)} = ${sample(20)} de risque. ${sample(20)} ÷ 10 % = une position de ${sample(200)}.` },
       { q: 'Où placer un stop-loss ?', a: ['Là où votre idée de trade est démentie', 'Le plus près possible de l’entrée', 'Nulle part, les stops c’est pour les débutants'], c: 0, why: 'Un stop marque le point où la raison de votre trade ne tient plus.' },
     ],
   },
@@ -99,13 +100,13 @@ export const LESSONS_FR = [
     id: 'rr',
     title: 'Le rapport risque/rendement : pourquoi vous pouvez souvent vous tromper',
     mins: 4,
-    body: `<p>Le ${term('rr', 'rapport risque/rendement')} compare ce que vous pourriez gagner à ce que vous pourriez perdre. Risquer 10 $ pour en gagner 20, c’est 1:2.</p>
+    body: `<p>Le ${term('rr', 'rapport risque/rendement')} compare ce que vous pourriez gagner à ce que vous pourriez perdre. Risquer ${sample(10)} pour gagner ${sample(20)}, c’est 1:2.</p>
       <p>Il vous donne un ${term('breakeven', 'taux de réussite d’équilibre')} : la part de trades que vous devez gagner pour ne pas perdre d’argent.</p>
       <div class="tw"><table><thead><tr><th>Risque : rendement</th><th>Trades gagnants nécessaires, au minimum (avant frais)</th></tr></thead><tbody><tr><td>1 : 0,5</td><td>67 %</td></tr><tr><td>1 : 1</td><td>50 %</td></tr><tr><td>1 : 2</td><td>33 %</td></tr><tr><td>1 : 3</td><td>25 %</td></tr></tbody></table></div>
       <div class="key"><b>À retenir :</b> avec un plan à 1:2, vous pouvez vous tromper 6 fois sur 10 et rester à peu près à l’équilibre. Les bons traders n’ont pas raison tout le temps. Ils gardent leurs pertes plus petites que leurs gains.</div>`,
     quiz: [
       { q: 'Avec un rapport risque/rendement de 1:3, à peu près quelle part de trades devez-vous gagner pour être à l’équilibre (sans compter les frais) ?', a: ['75 % des trades', '50 % des trades', '25 % des trades'], c: 2, why: 'Équilibre = 1 ÷ (1 + 3) = 25 %.' },
-      { q: 'Vous risquez 50 $ pour en gagner 25. Quel est le rapport risque/rendement ?', a: ['1 : 2', '1 : 0,5', '2 : 1 en votre faveur'], c: 1, why: 'Le gain vaut la moitié du risque : 1 : 0,5. Il faudrait gagner environ 2 trades sur 3.' },
+      { q: `Vous risquez ${sample(50)} pour gagner ${sample(25)}. Quel est le rapport risque/rendement ?`, a: ['1 : 2', '1 : 0,5', '2 : 1 en votre faveur'], c: 1, why: 'Le gain vaut la moitié du risque : 1 : 0,5. Il faudrait gagner environ 2 trades sur 3.' },
     ],
   },
   {

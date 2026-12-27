@@ -6,7 +6,7 @@ Everything runs in the browser and talks directly to three public APIs:
 | Source | Used for | Refresh |
 |---|---|---|
 | Binance public market data (`data-api.binance.vision`) | prices, 24h tickers, candles | 10 s (chart), 30 s (overview, paper stops) |
-| CoinGecko (`api.coingecko.com/api/v3/global`) | total market cap, volume, BTC dominance | 3 min (free tier is rate-limited) |
+| CoinGecko (`api.coingecko.com/api/v3/global`) | total market cap, volume, BTC dominance, exchange rates | 3 min (free tier is rate-limited) |
 | alternative.me (`api.alternative.me/fng`) | Fear & Greed Index, last 30 days | 10 min (index updates daily) |
 
 Every live figure shows its source and fetch time. If a source fails, a clear error with a retry
@@ -33,6 +33,17 @@ What links them:
 - **One plan**: a signal, a verdict or the risk calculator fills in the ticket; open test trades are drawn on the chart.
 - **The checklist ticks what the site can verify** (market looked at, coin analysed, stop and exit set…).
   Questions about you stay manual, and an item you set by hand is never changed.
+
+## Currencies
+
+Amounts can be shown in ten currencies: USD, EUR, JPY, GBP, CNY, CHF, AUD, CAD, HKD and SGD.
+
+- **Everything is calculated and stored in US dollars**: prices, signals, practice account, backups and CSV export.
+  An amount is converted only when it is shown or typed.
+- **The exchange rate comes from CoinGecko**: the total market cap in a currency divided by the same total in dollars.
+  A rate older than one hour is refreshed when the page loads. It does not change while the page is open.
+- **Past prices are converted at today's rate**, not at the rate of the time. The changes in % are the ones in US dollars.
+- If CoinGecko does not answer, the last known rate is used. Without any rate, the site shows US dollars and says so.
 
 ## Run it
 
@@ -66,6 +77,8 @@ assets/js/app.js           entry point: which sections make up each space
 assets/js/ui.js            router (spaces, side panels), beginner mode, glossary dialog
 assets/js/focus.js         the coin and timeframe shared by the whole site
 assets/js/data.js          all network calls + per-source status
+assets/js/currency.js      the ten currencies, the exchange rate and the conversions
+assets/js/store.js         reading and writing the data kept in the browser
 assets/js/indicators.js    EMA, RSI, MACD, Bollinger, ATR
 assets/js/engine.js        rules-based BUY / SELL / WAIT (rule book shown in the UI) + track-record replay
 assets/js/account.js       practice account: orders, fees, stops, targets, storage (no DOM)
@@ -164,7 +177,8 @@ tried again every 30 seconds.
 
 ## Data stored in the browser
 
-Beginner-mode setting, chart preferences, academy progress, the daily checklist and the paper
+Beginner-mode setting, language, currency (`cl_currency`), last exchange rates (`cl_fx`), chart
+preferences, academy progress, the daily checklist and the paper
 trading account (`localStorage` key `cl_paper`, same as the previous version, so existing practice
 trades carry over). Export/restore is available in Trade → Journal & results.
 

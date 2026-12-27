@@ -1,14 +1,21 @@
-import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, store, isNum } from '../util.js';
+import { $, esc, fmtPrice, fmtShown, fmtUsd, usd, fmtNum, fmtPct, store, isNum } from '../util.js';
 import { getPrice, srcLine } from '../data.js';
 import { explain, coinField, normCoin, term } from '../ui.js';
 import { equity, knownTrail } from '../account.js';
 import { focus } from '../focus.js';
 import { openTicket } from '../ticket.js';
 import { VOTE, VOTE_MAX_SHARE } from '../engine.js';
+import { currency, roundShown, shownAmount, shownPrice, toUsd } from '../currency.js';
 import { tr } from '../i18n.js';
 
 let root, trail = '';
 const F = ['rBal', 'rPct', 'rEn', 'rSl', 'rTp', 'rFee'];
+const MONEY = ['rBal', 'rEn', 'rSl', 'rTp'];
+
+function savedBalance({ rBal, typed, currency: code }) {
+  if (rBal == null) return roundShown(1000);
+  return code === currency.code ? typed : shownAmount(rBal);
+}
 
 const field = (id, label, hint, attrs) =>
   `<div><label for="${id}">${label}</label><input id="${id}" type="number" inputmode="decimal" ${attrs} aria-describedby="${id}-h"><div class="hint" id="${id}-h">${hint}</div></div>`;
@@ -16,7 +23,7 @@ const field = (id, label, hint, attrs) =>
 export const risk = {
   init(sec) {
     root = sec;
-    const saved = store.get('risk', { rBal: 1000, rPct: 1, rFee: 0.1 });
+    const saved = store.get('risk', { rPct: 1, rFee: 0.1 });
     $('.body', root).innerHTML = `
       <div class="grid two wide-left">
         <div class="card">
@@ -26,7 +33,7 @@ export const risk = {
             'Achat au comptant uniquement, sans effet de levier. Décidez combien vous pourriez <b>perdre</b> avant de décider combien acheter.'
           )}</p>
           <div class="row">
-            ${field('rBal', tr('Account size ($)', 'Taille du compte ($)'), tr('All the money you have for trading.', 'Tout l’argent dont vous disposez pour trader.'), `min="0" step="any" value="${saved.rBal ?? 1000}"`)}
+            ${field('rBal', tr(`Account size (${currency.symbol})`, `Taille du compte (${currency.symbol})`), tr('All the money you have for trading.', 'Tout l’argent dont vous disposez pour trader.'), `min="0" step="any" value="${savedBalance(saved)}"`)}
             ${field('rPct', tr('Risk per trade (%)', 'Risque par trade (%)'), tr('The most you accept to lose. 1% is a common start.', 'Le maximum que vous acceptez de perdre. 1 % est un bon début.'), `min="0" max="100" step="0.1" value="${saved.rPct ?? 1}"`)}
           </div>
           <div class="row">
@@ -56,7 +63,7 @@ export const risk = {
     F.forEach((id) => $('#' + id).addEventListener('input', calc));
     $('#rLive').onclick = live;
     $('#rMine').onclick = () => {
-      $('#rBal').value = equity().toFixed(2);
+      $('#rBal').value = shownAmount(equity());
       calc();
     };
     const dropTrail = () => {
@@ -84,7 +91,8 @@ export const risk = {
       const b = e.target.closest('#rToPaper');
       if (!b) return;
       root.close();
-      openTicket({ sym: normCoin($('#rCoin').value), sl: +$('#rSl').value, tp: +$('#rTp').value, trail, amt: +b.dataset.amt });
+      const { rSl, rTp } = vals();
+      openTicket({ sym: normCoin($('#rCoin').value), sl: rSl, tp: rTp || 0, trail, amt: +b.dataset.amt });
     });
     calc();
   },
@@ -93,14 +101,15 @@ export const risk = {
     if (p.coin) $('#rCoin').value = normCoin(p.coin);
     if (p.en || p.sl) {
       trail = knownTrail(p.trail);
-      for (const [id, v] of [['#rEn', p.en], ['#rSl', p.sl], ['#rTp', p.tp]]) $(id).value = +v ? +(+v).toPrecision(8) : '';
+      for (const [id, v] of [['#rEn', p.en], ['#rSl', p.sl], ['#rTp', p.tp]]) $(id).value = shownPrice(+v);
       history.replaceState(null, '', '#/risk');
       calc();
     }
   },
 };
 
-const vals = () => Object.fromEntries(F.map((id) => [id, parseFloat($('#' + id).value)]));
+const typed = (id) => parseFloat($('#' + id).value);
+const vals = () => Object.fromEntries(F.map((id) => [id, MONEY.includes(id) ? toUsd(typed(id)) : typed(id)]));
 
 async function live() {
   const c = normCoin($('#rCoin').value);
@@ -112,8 +121,8 @@ async function live() {
   $('#rLiveSrc').innerHTML = `<div class="loading">${tr('Fetching live price…', 'Récupération du prix en direct…')}</div>`;
   try {
     const p = await getPrice(c);
-    $('#rEn').value = +p.price.toPrecision(8);
-    $('#rLiveSrc').innerHTML = srcLine('binance', p.ts, tr(`${esc(c)}/USDT last price ${fmtPrice(p.price)}`, `dernier prix ${esc(c)}/USDT ${fmtPrice(p.price)}`));
+    $('#rEn').value = shownPrice(p.price);
+    $('#rLiveSrc').innerHTML = srcLine('binance', p.ts, tr(`${esc(c)}/USDT last price ${usd(p.price)}`, `dernier prix ${esc(c)}/USDT ${usd(p.price)}`));
     calc();
   } catch (e) {
     $('#rLiveSrc').innerHTML = `<div class="err" role="alert"><p><strong>${tr('No live price.', 'Pas de prix en direct.')}</strong> ${esc(
@@ -140,7 +149,7 @@ export function sizeTrade({ bal, pct, en, sl, tp, fee }) {
 
 function calc() {
   const v = vals();
-  store.set('risk', { rBal: v.rBal, rPct: v.rPct, rFee: v.rFee });
+  store.set('risk', { rBal: v.rBal, typed: typed('rBal'), currency: currency.code, rPct: v.rPct, rFee: v.rFee });
   const bal = v.rBal,
     pct = v.rPct,
     en = v.rEn,
@@ -234,7 +243,7 @@ function calc() {
               term('rr', tr('Risk / reward', 'Risque / rendement')),
               `1 : ${fmtNum(r.rr, 2)}`,
               r.rr >= 2 ? tr('good', 'bon') : r.rr >= 1.5 ? tr('acceptable', 'acceptable') : tr('weak', 'faible'),
-              explain('rr', tr(`For every $1 you could lose, you could make $${fmtNum(r.rr, 2)}.`, `Pour chaque dollar que vous pourriez perdre, vous pourriez en gagner ${fmtNum(r.rr, 2)}.`))
+              explain('rr', tr(`For every ${fmtShown(1, 0)} you could lose, you could make ${fmtShown(r.rr, 2)}.`, `Pour ${fmtShown(1, 0)} que vous pourriez perdre, vous pourriez gagner ${fmtShown(r.rr, 2)}.`))
             )
           : ''
       }
@@ -260,7 +269,7 @@ function calc() {
       <div class="tw"><table><thead><tr><th>${tr('Losses in a row', 'Pertes d’affilée')}</th><th>${tr('Account left', 'Compte restant')}</th><th>${tr('Drop', 'Baisse')}</th></tr></thead><tbody>${streak
         .map((s) => `<tr><td>${s.n}</td><td>${fmtUsd(s.left)}</td><td class="down">${fmtPct(-((bal - s.left) / bal) * 100, 1)}</td></tr>`)
         .join('')}</tbody></table></div>
-      <div class="flex" style="margin-top:12px"><button class="btn" type="button" id="rToPaper" data-amt="${affordable.toFixed(2)}">${tr('Test this plan with virtual money', 'Tester ce plan avec de l’argent fictif')}</button></div>
+      <div class="flex" style="margin-top:12px"><button class="btn" type="button" id="rToPaper" data-amt="${affordable}">${tr('Test this plan with virtual money', 'Tester ce plan avec de l’argent fictif')}</button></div>
     </div>`;
   ladder({ en, sl, tp: r.rr != null ? tp : null, r });
 }

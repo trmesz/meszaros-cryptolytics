@@ -1,4 +1,5 @@
-import { store, esc, fmtTime, ago } from './util.js';
+import { store, esc, fmtNum, fmtTime, fmtDateTime, ago } from './util.js';
+import { CURRENCIES, currency, hasFreshRate, isDollar, rate, rateTs, saveRates, withSymbol } from './currency.js';
 import { tr, LOCALE } from './i18n.js';
 
 export const BINANCE = 'https://data-api.binance.vision/api/v3';
@@ -199,6 +200,14 @@ export async function getKlinesRange(base, interval, startTime, endTime, maxReq 
   return all;
 }
 
+const dollarRates = (caps) => Object.fromEntries(CURRENCIES.map(({ code }) => [code, caps[code.toLowerCase()] / caps.usd]));
+
+export async function ensureRate(code) {
+  if (hasFreshRate(code)) return;
+  await getGlobal({ force: true });
+  if (!hasFreshRate(code)) throw new SourceError('coingecko', tr(`CoinGecko sent no ${code} exchange rate.`, `CoinGecko n’a pas envoyé de taux de change pour ${code}.`));
+}
+
 export async function getGlobal({ force = false } = {}) {
   const cached = store.get('cg_global');
   if (!force && cached && Date.now() - cached.fetched < 3 * 60e3) return { ...cached, fromCache: true };
@@ -217,6 +226,7 @@ export async function getGlobal({ force = false } = {}) {
       markets: d.markets,
     };
     store.set('cg_global', out);
+    if (d.total_market_cap) saveRates(out.fetched, dollarRates(d.total_market_cap));
     return out;
   } catch (e) {
     if (cached && Date.now() - cached.fetched < 60 * 60e3) return { ...cached, fromCache: true, staleError: e.message };
@@ -240,9 +250,20 @@ export async function getFearGreed(limit = 31) {
   return { fetched: Date.now(), rows };
 }
 
+export const rateText = () => tr(`$1 = ${withSymbol(fmtNum(rate, 4))} · CoinGecko, ${fmtDateTime(rateTs)}`, `1 $ = ${withSymbol(fmtNum(rate, 4))} · CoinGecko, ${fmtDateTime(rateTs)}`);
+const convertedTag = () => (isDollar() ? '' : ` · <span title="${esc(rateText())}">${tr(`converted to ${currency.code}`, `converti en ${currency.code}`)}</span>`);
+
+export const pastRateNote = () =>
+  isDollar()
+    ? ''
+    : `<p class="note">${tr(
+        `Past prices are converted at today’s ${currency.code} rate, not at the rate of the time. The changes in % are the ones in US dollars.`,
+        `Les prix passés sont convertis en ${currency.code} au taux actuel, pas à celui de l’époque. Les variations en % sont celles en dollars américains.`
+      )}</p>`;
+
 export function srcLine(src, ts, extra = '') {
   const s = SOURCES[src];
-  return `<p class="src"><span class="src-dot ok" aria-hidden="true"></span>${tr('Source:', 'Source :')} <a href="${s.url}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>${extra ? ' · ' + extra : ''} · ${tr('updated', 'mis à jour à')} <time datetime="${new Date(ts).toISOString()}" title="${new Date(ts).toLocaleString(LOCALE)}">${fmtTime(ts)}</time></p>`;
+  return `<p class="src"><span class="src-dot ok" aria-hidden="true"></span>${tr('Source:', 'Source :')} <a href="${s.url}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>${extra ? ' · ' + extra : ''} · ${tr('updated', 'mis à jour à')} <time datetime="${new Date(ts).toISOString()}" title="${new Date(ts).toLocaleString(LOCALE)}">${fmtTime(ts)}</time>${src === 'binance' ? convertedTag() : ''}</p>`;
 }
 
 export function errorBox(msg, retryId = '') {

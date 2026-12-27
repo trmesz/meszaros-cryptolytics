@@ -7,7 +7,8 @@ import { openTicket } from '../ticket.js';
 import { heldHtml } from './paper.js';
 import { autoTick } from './checklist.js';
 import { analyzeCandles, verdict, levels, testNote, barsFor, TRAIL_BARS, VOTE_BARS, VOTES_NEEDED, HIGHER, HIGH_VOL, RULEBOOK } from '../engine.js';
-import { LWC, makeChart, COLORS, candleData, lineData, priceFormatFor, toSec } from '../chartkit.js';
+import { LWC, makeChart, COLORS, candleData, lineData, priceLineData, priceFormatFor, toSec } from '../chartkit.js';
+import { toShown } from '../currency.js';
 import { tr, tfShort } from '../i18n.js';
 
 const STALE = 5 * 60e3;
@@ -390,19 +391,19 @@ function drawChart(r) {
     s.setData(data);
     return s;
   };
-  ln(lineData(k, r.series.e20), COLORS.ema20, { priceFormat: pf });
-  ln(lineData(k, r.series.e50), COLORS.ema50, { priceFormat: pf });
-  ln(lineData(k, r.series.bb.upper), COLORS.bb, { lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: pf });
-  ln(lineData(k, r.series.bb.lower), COLORS.bb, { lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: pf });
+  ln(priceLineData(k, r.series.e20), COLORS.ema20, { priceFormat: pf });
+  ln(priceLineData(k, r.series.e50), COLORS.ema50, { priceFormat: pf });
+  ln(priceLineData(k, r.series.bb.upper), COLORS.bb, { lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: pf });
+  ln(priceLineData(k, r.series.bb.lower), COLORS.bb, { lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: pf });
   const rs = ln(lineData(k, r.series.rsi), COLORS.ema20, { lastValueVisible: true, title: 'RSI', priceFormat: { type: 'price', precision: 1, minMove: 0.1 } }, 1);
   rs.createPriceLine({ price: 70, color: '#f87171', lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: '70' });
   rs.createPriceLine({ price: 30, color: '#34d399', lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: '30' });
   const m = r.series.macd;
   const mp = { type: 'price', precision: pf.precision + 1, minMove: pf.minMove / 10 };
   const hs = chart.addSeries(LWC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: mp }, 2);
-  hs.setData(k.map((x, i) => (m.hist[i] == null ? null : { time: toSec(x.t), value: m.hist[i], color: m.hist[i] >= 0 ? 'rgba(52,211,153,.55)' : 'rgba(248,113,113,.55)' })).filter(Boolean));
-  ln(lineData(k, m.line), COLORS.ema20, { lineWidth: 1, priceFormat: mp }, 2);
-  ln(lineData(k, m.signal), COLORS.ema50, { lineWidth: 1, priceFormat: mp }, 2);
+  hs.setData(k.map((x, i) => (m.hist[i] == null ? null : { time: toSec(x.t), value: toShown(m.hist[i]), color: m.hist[i] >= 0 ? 'rgba(52,211,153,.55)' : 'rgba(248,113,113,.55)' })).filter(Boolean));
+  ln(priceLineData(k, m.line), COLORS.ema20, { lineWidth: 1, priceFormat: mp }, 2);
+  ln(priceLineData(k, m.signal), COLORS.ema50, { lineWidth: 1, priceFormat: mp }, 2);
   const panes = chart.panes();
   if (panes.length === 3) {
     panes[0].setStretchFactor(3);

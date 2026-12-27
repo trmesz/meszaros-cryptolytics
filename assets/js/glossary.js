@@ -1,10 +1,11 @@
+import { currency, isDollar, sample } from './currency.js';
 import { FR, frType, LOCALE } from './i18n.js';
 import { GLOSSARY_FR } from './i18n/fr-glossary.js';
 
 export const GLOSSARY = {
   price: {
     term: 'Price',
-    short: 'The last price someone actually paid for the coin on the exchange. Here it is in USDT, a coin that tracks the US dollar.',
+    short: `The last price someone actually paid for the coin on the exchange. Binance quotes it in USDT, a coin that tracks the US dollar.${isDollar() ? '' : ` This site converts it to ${currency.code}.`}`,
     more: 'Prices move every second because buyers and sellers keep trading. The price you see is the last trade, not a promise you will get exactly that price.',
     tags: ['basics'],
   },
@@ -23,16 +24,16 @@ export const GLOSSARY = {
   },
   mcap: {
     term: 'Market cap',
-    short: 'Price × number of coins in circulation. It tells you how "big" a coin, or the whole market, is in dollars.',
+    short: 'Price × number of coins in circulation. It tells you how "big" a coin, or the whole market, is.',
     more: 'Total crypto market cap adds up every coin. A falling total means most coins are losing value. Market cap is not cash in the market: you could not sell everything at that price.',
-    example: 'A coin at $2 with 1 billion coins circulating has a $2 billion market cap.',
+    example: `A coin at ${sample(2)} with 1 billion coins circulating has a ${sample(2, 'billion')} market cap.`,
     tags: ['market'],
     aka: ['market capitalization', 'capitalisation'],
   },
   volume: {
     term: 'Volume',
     short: 'How much was traded in a period. High volume means many people are active. Moves on high volume are taken more seriously than moves on low volume.',
-    more: 'On the chart, each bar under a candle shows how many coins changed hands in that candle. "24h volume" is the dollar value traded over the last day.',
+    more: 'On the chart, each bar under a candle shows how many coins changed hands in that candle. "24h volume" is the value traded over the last day.',
     tags: ['market', 'chart'],
     aka: ['trading volume', 'vol'],
   },
@@ -140,7 +141,7 @@ export const GLOSSARY = {
   atr: {
     term: 'ATR (Average True Range)',
     short: 'How much the price typically moves in one candle (averaged over 14 candles). It measures volatility, not direction.',
-    more: 'ATR helps you place a stop-loss outside normal "noise". If BTC moves $800 per hour on average, a stop $100 away will be hit by randomness.',
+    more: `ATR helps you place a stop-loss outside normal "noise". If BTC moves ${sample(800)} per hour on average, a stop ${sample(100)} away will be hit by randomness.`,
     example: 'ATR 2.5% on 1h: an average hourly candle covers about 2.5% of the price.',
     tags: ['analysis', 'indicator', 'risk'],
     aka: ['average true range'],
@@ -160,7 +161,7 @@ export const GLOSSARY = {
     term: 'Stop-loss',
     short: 'A price you decide in advance where you will sell to cap your loss if the trade goes wrong. It is your emergency exit.',
     more: 'Set it where your idea is proven wrong, not where it "hurts". In fast markets the actual sell price can be worse than the stop (slippage).',
-    example: 'Buy at $100, stop at $95: you plan to lose at most about 5% of that position.',
+    example: `Buy at ${sample(100)}, stop at ${sample(95)}: you plan to lose at most about 5% of that position.`,
     tags: ['risk'],
     aka: ['stop', 'stop loss', 'sl'],
   },
@@ -172,7 +173,7 @@ export const GLOSSARY = {
   },
   rr: {
     term: 'Risk / reward',
-    short: 'How much you could gain compared with how much you could lose. 1:2 means you risk $1 to try to make $2.',
+    short: `How much you could gain compared with how much you could lose. 1:2 means you risk ${sample(1)} to try to make ${sample(2)}.`,
     more: 'With 1:2, you only need to be right about 1 time in 3 to break even (before fees). With 1:0.5 you would need to be right about 2 times in 3.',
     tags: ['risk'],
     aka: ['risk reward', 'r:r', 'reward to risk', 'r multiple'],
@@ -185,7 +186,7 @@ export const GLOSSARY = {
   position: {
     term: 'Position size',
     short: 'How much of a coin you buy. Good traders pick the size from how much they are willing to lose, not from how much they hope to make.',
-    example: 'Account $1,000, risk 1% = $10. Stop is 5% below entry, so position = $10 ÷ 5% = $200.',
+    example: `Account ${sample(1000)}, risk 1% = ${sample(10)}. Stop is 5% below entry, so position = ${sample(10)} ÷ 5% = ${sample(200)}.`,
     tags: ['risk'],
     aka: ['size', 'position sizing'],
   },
@@ -246,7 +247,7 @@ export const GLOSSARY = {
   },
   dca: {
     term: 'DCA (Dollar-cost averaging)',
-    short: 'Buying a fixed amount on a schedule (for example $50 every week) whatever the price, instead of trying to time one perfect entry.',
+    short: `Buying a fixed amount on a schedule (for example ${sample(50)} every week) whatever the price, instead of trying to time one perfect entry.`,
     tags: ['strategy'],
     aka: ['dollar cost averaging', 'recurring buy'],
   },

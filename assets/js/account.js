@@ -1,6 +1,7 @@
 import { store, uid, fmtUsd, fmtPrice, TF } from './util.js';
 import { getTickers, getPrice, getKlines, getKlinesRange } from './data.js';
 import { TRAIL_BARS, VOTE, VOTE_HISTORY, lowestLow, trendVotes } from './engine.js';
+import { halfUnit } from './currency.js';
 import { tr } from './i18n.js';
 
 export const FEE = 0.001;
@@ -55,8 +56,8 @@ export function amountForRisk(price, sl, pct, maxShare = Infinity) {
 export function orderProblems({ amt, sl, tp, price }) {
   const bad = {};
   if (amt !== undefined) {
-    if (!(amt >= 1)) bad.amt = tr('Enter an amount of at least $1.', 'Indiquez un montant d’au moins 1 $.');
-    else if (amt > P.cash + 1e-9) bad.amt = tr(`You only have ${fmtUsd(P.cash)} of virtual cash left.`, `Il ne vous reste que ${fmtUsd(P.cash)} d’argent fictif.`);
+    if (!(amt >= 1 - halfUnit())) bad.amt = tr(`Enter an amount of at least ${fmtUsd(1)}.`, `Indiquez un montant d’au moins ${fmtUsd(1)}.`);
+    else if (amt > P.cash + halfUnit()) bad.amt = tr(`You only have ${fmtUsd(P.cash)} of virtual cash left.`, `Il ne vous reste que ${fmtUsd(P.cash)} d’argent fictif.`);
   }
   if (sl && price && !(sl > 0 && sl < price)) bad.sl = tr(`The stop-loss must be below the current price (${fmtPrice(price)}).`, `Le stop-loss doit être sous le prix actuel (${fmtPrice(price)}).`);
   if (tp && price && !(tp > price)) bad.tp = tr(`The take-profit must be above the current price (${fmtPrice(price)}).`, `Le take-profit doit être au-dessus du prix actuel (${fmtPrice(price)}).`);
@@ -76,8 +77,9 @@ const changed = (closed = null) => listeners.forEach((fn) => fn(closed));
 export async function buy({ sym, amt, sl = 0, tp = 0, trail = '', note = '', emotion = '', source = '', checklist = '' }) {
   const { price, ts } = await getPrice(sym);
   assertOrder({ amt, sl, tp, price });
-  const p = { id: uid(), sym, qty: qtyFor(amt, price), entry: price, cost: amt, sl, tp, trail: sl ? trail : '', trailFrom: ts, note, emotion, source, checklist, ts, lastCheck: ts };
-  P.cash -= amt;
+  const cost = Math.min(amt, P.cash);
+  const p = { id: uid(), sym, qty: qtyFor(cost, price), entry: price, cost, sl, tp, trail: sl ? trail : '', trailFrom: ts, note, emotion, source, checklist, ts, lastCheck: ts };
+  P.cash -= cost;
   P.pos.push(p);
   tick[sym] = { ...tick[sym], price, ts };
   save();

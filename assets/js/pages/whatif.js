@@ -1,5 +1,6 @@
-import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, fmtDate, fmtDateTime, chgHtml, usd, isNum } from '../util.js';
-import { getKlinesRange, srcLine, errorBox } from '../data.js';
+import { $, esc, fmtShown, fmtUsd, fmtNum, fmtPct, fmtDate, fmtDateTime, chgHtml, usd, isNum } from '../util.js';
+import { getKlinesRange, srcLine, pastRateNote, errorBox } from '../data.js';
+import { currency, roundShown, toShown, toUsd } from '../currency.js';
 import { explain, explainText, term } from '../ui.js';
 import { focus, onFocus } from '../focus.js';
 import { LWC, makeChart, COLORS, toSec } from '../chartkit.js';
@@ -33,7 +34,7 @@ export const whatif = {
           <div><label for="wEnd">${tr('Look at it on (end date)', 'Regarder le résultat le (date de fin)')}</label><input id="wEnd" type="date" value="${dstr(now)}" max="${dstr(now)}" min="2017-08-17"></div>
         </div>
         <div class="row" id="wOne">
-          <div><label for="wAmt">${tr('Amount invested ($)', 'Montant investi ($)')}</label><input id="wAmt" type="number" inputmode="decimal" min="1" step="any" value="1000"></div>
+          <div><label for="wAmt">${tr(`Amount invested (${currency.symbol})`, `Montant investi (${currency.symbol})`)}</label><input id="wAmt" type="number" inputmode="decimal" min="1" step="any" value="${roundShown(1000)}"></div>
           <div><label for="wSl">${tr('Stop-loss (% below entry)', 'Stop-loss (% sous l’entrée)')}</label><input id="wSl" type="number" inputmode="decimal" min="0" max="99" step="0.5" placeholder="${tr('none', 'aucun')}" aria-describedby="wSl-h"><div class="hint" id="wSl-h">${tr(
       'Optional, e.g. 10',
       'Facultatif, par ex. 10'
@@ -44,7 +45,7 @@ export const whatif = {
     )}</div></div>
         </div>
         <div class="row" id="wDca" hidden>
-          <div><label for="wEach">${tr('Amount per buy ($)', 'Montant par achat ($)')}</label><input id="wEach" type="number" inputmode="decimal" min="1" step="any" value="50"></div>
+          <div><label for="wEach">${tr(`Amount per buy (${currency.symbol})`, `Montant par achat (${currency.symbol})`)}</label><input id="wEach" type="number" inputmode="decimal" min="1" step="any" value="${roundShown(50)}"></div>
           <div><label for="wFreq">${tr('How often', 'Fréquence')}</label><select id="wFreq"><option value="7">${tr('Every week', 'Chaque semaine')}</option><option value="14">${tr('Every 2 weeks', 'Toutes les 2 semaines')}</option><option value="30">${tr(
       'Every month (30 days)',
       'Chaque mois (30 jours)'
@@ -178,7 +179,7 @@ function simulate(k, amt, slPct, tpPct) {
 }
 
 function renderOne(coin, iv, k, start, end, fetched, lateStart) {
-  const amt = parseFloat($('#wAmt').value) || 1000;
+  const amt = toUsd(parseFloat($('#wAmt').value) || roundShown(1000));
   const slPct = parseFloat($('#wSl').value) || 0,
     tpPct = parseFloat($('#wTp').value) || 0;
   const hold = simulate(k, amt, 0, 0);
@@ -258,6 +259,7 @@ function renderOne(coin, iv, k, start, end, fetched, lateStart) {
         rules ? `<span><i class="dash" style="border-color:${COLORS.ema50}"></i>${tr('Value with your stop / target', 'Valeur avec votre stop / objectif')}</span>` : ''
       }<span><i class="dot" style="border-color:#8f88a8"></i>${tr('Amount invested', 'Montant investi')}</span></div>
       ${srcLine('binance', fetched, tr(`${c}/USDT ${iv} candles · ${k.length} candles from ${fmtDate(k[0].t)} to ${fmtDate(lastK.t)}`, `bougies ${c}/USDT ${tfShort(iv)} · ${k.length} bougies du ${fmtDate(k[0].t)} au ${fmtDate(lastK.t)}`))}
+      ${pastRateNote()}
       ${explainText(
         tr(
           `<p>The line shows what your position was worth at each moment. The gap between the line and the dotted “invested” line is your profit or loss. Seeing how deep the dips go is the most useful part: plans fail when people panic during the dips.</p>`,
@@ -277,7 +279,7 @@ function renderOne(coin, iv, k, start, end, fetched, lateStart) {
 }
 
 function renderDca(coin, iv, k, start, end, fetched, lateStart) {
-  const each = parseFloat($('#wEach').value) || 50;
+  const each = toUsd(parseFloat($('#wEach').value) || roundShown(50));
   const freqDays = +$('#wFreq').value;
   const freq = freqDays * 864e5;
   let qty = 0,
@@ -338,6 +340,7 @@ function renderDca(coin, iv, k, start, end, fetched, lateStart) {
       <div class="chartbox sm" id="wChart" role="img" aria-label="${tr(`Value of regular ${c} purchases versus amount invested`, `Valeur des achats réguliers de ${c} comparée au montant investi`)}"></div>
       <div class="legend"><span><i style="border-color:${COLORS.ema20}"></i>${tr('Value of your coins', 'Valeur de vos cryptos')}</span><span><i class="dot" style="border-color:#8f88a8"></i>${tr('Total invested so far', 'Total investi jusque-là')}</span></div>
       ${srcLine('binance', fetched, tr(`${c}/USDT ${iv} candles · ${k.length} candles`, `bougies ${c}/USDT ${tfShort(iv)} · ${k.length} bougies`))}
+      ${pastRateNote()}
       ${explain('dca')}
       <p class="note">${tr('Past results do not predict future results.', 'Les résultats passés ne prédisent pas les résultats futurs.')}</p>
     </div>`;
@@ -350,15 +353,16 @@ function drawPath(path, alt, invested, markers) {
     chart = null;
   }
   chart = makeChart($('#wChart'), { timeScale: { timeVisible: true } });
-  const money = { type: 'custom', formatter: (v) => fmtUsd(v, v < 100 ? 2 : 0), minMove: 0.01 };
+  const money = { type: 'custom', formatter: (v) => fmtShown(v, v < 100 ? 2 : 0), minMove: 0.01 };
+  const shown = (points) => points.map((p) => ({ time: p.time, value: toShown(p.value) }));
   const s = chart.addSeries(LWC.AreaSeries, { lineColor: COLORS.ema20, topColor: 'rgba(152,135,239,.28)', bottomColor: 'rgba(152,135,239,.02)', lineWidth: 2, priceFormat: money, priceLineVisible: false });
-  s.setData(path);
+  s.setData(shown(path));
   if (alt) {
     const a = chart.addSeries(LWC.LineSeries, { color: COLORS.ema50, lineWidth: 2, lineStyle: LWC.LineStyle.Dashed, priceFormat: money, priceLineVisible: false });
-    a.setData(alt);
+    a.setData(shown(alt));
   }
   const inv = chart.addSeries(LWC.LineSeries, { color: '#8f88a8', lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: money, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-  inv.setData(Array.isArray(invested) ? invested : path.map((p) => ({ time: p.time, value: invested })));
+  inv.setData(shown(Array.isArray(invested) ? invested : path.map((p) => ({ time: p.time, value: invested }))));
   if (markers.length) LWC.createSeriesMarkers(s, markers);
   chart.timeScale().fitContent();
 }

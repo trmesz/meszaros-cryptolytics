@@ -1,5 +1,6 @@
 import { $, esc, store } from '../util.js';
 import { term } from '../ui.js';
+import { currency, isDollar, sample, withSymbol } from '../currency.js';
 import { FR, tr, frType } from '../i18n.js';
 import { LESSONS_FR } from '../i18n/fr-academy.js';
 import { mountCandleLab } from '../candlelab.js';
@@ -10,7 +11,7 @@ const L_EN = [
     title: 'What you are looking at',
     mins: 3,
     body: `<p>A cryptocurrency is a digital asset you can buy and sell on an ${term('exchange', 'exchange')}. Its price is simply the <b>last price two people agreed on</b>. There is no official price: it changes every second because buyers and sellers keep trading.</p>
-      <p>On this site, prices come from Binance and are quoted in ${term('usdt', 'USDT')}, a coin designed to stay at about $1. So “BTC 95,000” means one bitcoin last traded for about $95,000.</p>
+      <p>On this site, prices come from Binance and are quoted in ${term('usdt', 'USDT')}, a coin designed to stay at about $1.${isDollar() ? '' : ` They are then converted to ${currency.code}.`} So “BTC 95,000” means one bitcoin last traded for about ${withSymbol('95,000')}.</p>
       <div class="key"><b>Key idea:</b> crypto trades 24/7 and can move 10% in a day. That is why everything in this app starts with <i>risk</i>, not with profit.</div>
       <p>You will meet three kinds of numbers:</p><ul><li><b>Prices</b> (what a coin costs now),</li><li><b>Changes</b> (how far it moved, e.g. +3% in 24h),</li><li><b>Indicators</b> (formulas built from past prices, like ${term('rsi', 'RSI')}). Indicators describe the past; they do not see the future.</li></ul>`,
     quiz: [
@@ -29,7 +30,7 @@ const L_EN = [
       <li>A long wick means price went there but got pushed back. That is a sign of a fight between buyers and sellers.</li></ul>
       <p><b>Try it:</b> drag the handles below and watch the explanation change.</p>`,
     quiz: [
-      { q: 'A candle opened at $50 and closed at $60. What colour is it?', a: ['Green (rising)', 'Red (falling)', 'You cannot tell'], c: 0, why: 'Close above open means a rising (green) candle.' },
+      { q: `A candle opened at ${sample(50)} and closed at ${sample(60)}. What colour is it?`, a: ['Green (rising)', 'Red (falling)', 'You cannot tell'], c: 0, why: 'Close above open means a rising (green) candle.' },
       { q: 'What does a long upper wick mean?', a: ['Price never went that high', 'Buyers pushed price up, but sellers pushed it back down', 'The candle is broken'], c: 1, why: 'The wick shows price reached that high but did not stay there.' },
       { q: 'Open and close are almost equal, with long wicks on both sides. This is called…', a: ['A hammer', 'A doji (indecision)', 'A breakout'], c: 1, why: 'A doji shows neither buyers nor sellers won the period.' },
     ],
@@ -92,10 +93,10 @@ const L_EN = [
     mins: 5,
     body: `<p>A ${term('stoploss', 'stop-loss')} is your pre-planned exit if you are wrong. Place it where your idea is proven wrong, for example below a recent low, not at a random “I can stomach 5%”.</p>
       <p>Then choose the ${term('position', 'position size')} from how much you accept to lose:</p>
-      <div class="key"><b>The formula:</b> Position = (Account × Risk %) ÷ Stop distance %.<br>Example: $1,000 account, risk 1% = $10. Stop is 5% below entry. Position = $10 ÷ 5% = <b>$200</b>. If the stop is hit, you lose about $10, not $200.</div>
+      <div class="key"><b>The formula:</b> Position = (Account × Risk %) ÷ Stop distance %.<br>Example: ${sample(1000)} account, risk 1% = ${sample(10)}. Stop is 5% below entry. Position = ${sample(10)} ÷ 5% = <b>${sample(200)}</b>. If the stop is hit, you lose about ${sample(10)}, not ${sample(200)}.</div>
       <p>The <a href="#/risk">Risk calculator</a> does this for you, fees included.</p>`,
     quiz: [
-      { q: 'Account $2,000, risk 1%, stop 10% below entry. How much should you buy?', a: ['$2,000', '$200', '$20'], c: 1, why: '1% of $2,000 = $20 risk. $20 ÷ 10% = $200 position.' },
+      { q: `Account ${sample(2000)}, risk 1%, stop 10% below entry. How much should you buy?`, a: [sample(2000), sample(200), sample(20)], c: 1, why: `1% of ${sample(2000)} = ${sample(20)} risk. ${sample(20)} ÷ 10% = ${sample(200)} position.` },
       { q: 'Where should a stop-loss go?', a: ['Where your trade idea is proven wrong', 'As close as possible to entry', 'Nowhere, stops are for beginners'], c: 0, why: 'A stop marks the point your reason for the trade no longer holds.' },
     ],
   },
@@ -103,13 +104,13 @@ const L_EN = [
     id: 'rr',
     title: 'Risk/reward: why you can be wrong often',
     mins: 4,
-    body: `<p>${term('rr', 'Risk/reward')} compares what you could gain with what you could lose. Risk $10 to make $20 is 1:2.</p>
+    body: `<p>${term('rr', 'Risk/reward')} compares what you could gain with what you could lose. Risk ${sample(10)} to make ${sample(20)} is 1:2.</p>
       <p>This gives you a ${term('breakeven', 'break-even win rate')}: the share of trades you must win not to lose money.</p>
       <div class="tw"><table><thead><tr><th>Risk : reward</th><th>Must win at least (before fees)</th></tr></thead><tbody><tr><td>1 : 0.5</td><td>67%</td></tr><tr><td>1 : 1</td><td>50%</td></tr><tr><td>1 : 2</td><td>33%</td></tr><tr><td>1 : 3</td><td>25%</td></tr></tbody></table></div>
       <div class="key"><b>Key idea:</b> with a 1:2 plan you can be wrong 6 times out of 10 and still roughly break even. Good traders are not right all the time. They keep losses smaller than wins.</div>`,
     quiz: [
       { q: 'With a 1:3 risk/reward, roughly how often must you win to break even (ignoring fees)?', a: ['75% of trades', '50% of trades', '25% of trades'], c: 2, why: 'Break-even = 1 ÷ (1 + 3) = 25%.' },
-      { q: 'You risk $50 to make $25. What is the risk/reward?', a: ['1 : 2', '1 : 0.5', '2 : 1 in your favour'], c: 1, why: 'Reward is half the risk: 1 : 0.5. You would need to win about 2 out of 3 trades.' },
+      { q: `You risk ${sample(50)} to make ${sample(25)}. What is the risk/reward?`, a: ['1 : 2', '1 : 0.5', '2 : 1 in your favour'], c: 1, why: 'Reward is half the risk: 1 : 0.5. You would need to win about 2 out of 3 trades.' },
     ],
   },
   {

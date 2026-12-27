@@ -1,11 +1,12 @@
 import { $, esc, fmtPrice, fmtNum, fmtPct, fmtBig, fmtTime, TF, store, isNum, debounce } from '../util.js';
-import { getKlines, srcLine, errorBox, getUniverse } from '../data.js';
+import { getKlines, srcLine, pastRateNote, errorBox, getUniverse } from '../data.js';
+import { currency, isDollar, toShown } from '../currency.js';
 import { explain, explainText, coinField, normCoin, tfSeg, segValue, isBeginner, term } from '../ui.js';
 import { focus, setFocus, onFocus } from '../focus.js';
 import { openOn, onAccount } from '../account.js';
 import { ema, sma, bollinger } from '../indicators.js';
 import { tr, LOCALE, tfShort } from '../i18n.js';
-import { LWC, makeChart, COLORS, candleData, volumeData, lineData, candleStory, priceFormatFor, toSec } from '../chartkit.js';
+import { LWC, makeChart, COLORS, candleData, volumeData, priceLineData, candleStory, priceFormatFor, toSec } from '../chartkit.js';
 
 const QUICK = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'LINK'];
 const prefs = Object.assign({ vol: true, ema20: true, ema50: true, ema200: false, bb: false }, store.get('chartPrefs', {}));
@@ -203,7 +204,7 @@ function drawTrades() {
   tradeKey = key;
   tradeLines.forEach((l) => cs.removePriceLine(l));
   tradeLines = [];
-  const add = (price, color, title) => price && tradeLines.push(cs.createPriceLine({ price, color, title, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true }));
+  const add = (price, color, title) => price && tradeLines.push(cs.createPriceLine({ price: toShown(price), color, title, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true }));
   for (const p of list) {
     add(p.entry, '#b69cff', tr('My buy', 'Mon achat'));
     add(p.sl, COLORS.down, 'Stop');
@@ -231,7 +232,7 @@ function setAll(keepRange) {
   for (const s of Object.values(L)) s.applyOptions({ priceFormat: pf });
   cs.setData(candleData(k));
   vs.setData(volumeData(k));
-  for (const key of Object.keys(L)) L[key].setData(lineData(k, ind[key]));
+  for (const key of Object.keys(L)) L[key].setData(priceLineData(k, ind[key]));
   if (keepRange) chart.timeScale().setVisibleLogicalRange(keepRange);
 }
 
@@ -323,7 +324,7 @@ async function poll() {
         t = toSec(k[i].t);
       cs.update(candleData([k[i]])[0]);
       vs.update(volumeData([k[i]])[0]);
-      for (const key of Object.keys(L)) if (ind[key][i] != null) L[key].update({ time: t, value: ind[key][i] });
+      for (const key of Object.keys(L)) if (ind[key][i] != null) L[key].update({ time: t, value: toShown(ind[key][i]) });
     }
     if (hoverIdx < 0 && kbIdx < 0) showInfo(k.length - 1);
     $('#cMsg').innerHTML = '';
@@ -353,7 +354,8 @@ function renderSrc() {
     `<p class="note">${tr(
       `Updates every 10 seconds while this page is open. The right-most candle${lastK.closed ? '' : ' is still forming and'} can still change.`,
       `Mise à jour toutes les 10 secondes tant que cette page est ouverte. La bougie la plus à droite${lastK.closed ? '' : ' est encore en formation et'} peut encore changer.`
-    )}</p>`;
+    )}</p>` +
+    pastRateNote();
 }
 
 function rangeLabel(x) {
@@ -373,7 +375,7 @@ function showInfo(i) {
   const prev = k[i - 1];
   const vsPrev = prev ? ((x.c - prev.c) / prev.c) * 100 : null;
   $('#cInfo').innerHTML = `<div class="head"><span class="${st.rising ? 'up' : st.falling ? 'down' : 'flat'}" aria-hidden="true">${st.rising ? '▲' : st.falling ? '▼' : '■'}</span> ${esc(st.head)}</div>
-    <div class="muted" style="font-size:12.5px">${esc(coin)}/USDT · ${rangeLabel(x)}${x.closed ? '' : ` · <span class="warn">${tr('still forming', 'en formation')}</span>`}</div>
+    <div class="muted" style="font-size:12.5px">${esc(coin)}/USDT · ${isDollar() ? '' : tr(`prices in ${currency.code}`, `prix en ${currency.code}`) + ' · '}${rangeLabel(x)}${x.closed ? '' : ` · <span class="warn">${tr('still forming', 'en formation')}</span>`}</div>
     <div class="ohlc"><span>${tr('Open', 'Ouverture')} <b>${fmtPrice(x.o)}</b></span><span>${tr('High', 'Plus haut')} <b>${fmtPrice(x.h)}</b></span><span>${tr('Low', 'Plus bas')} <b>${fmtPrice(x.l)}</b></span><span>${x.closed ? tr('Close', 'Clôture') : tr('Now', 'Actuel')} <b>${fmtPrice(x.c)}</b></span>
     <span>${tr('Volume', 'Volume')} <b>${fmtNum(x.v, x.v < 100 ? 2 : 0)} ${esc(coin)}</b></span><span>≈ <b>${fmtBig(x.qv).short}</b></span>${isNum(vsPrev) ? `<span>${tr('vs previous close', 'vs clôture précédente')} <b class="${vsPrev >= 0 ? 'up' : 'down'}">${fmtPct(vsPrev, 2)}</b></span>` : ''}</div>
     <div class="b-only" style="margin-top:6px">${st.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
@@ -434,7 +436,7 @@ function bindKeys() {
       const span = r.to - r.from;
       ts.setVisibleLogicalRange({ from: kbIdx - span / 2, to: kbIdx + span / 2 });
     }
-    chart.setCrosshairPosition(k[kbIdx].c, toSec(k[kbIdx].t), cs);
+    chart.setCrosshairPosition(toShown(k[kbIdx].c), toSec(k[kbIdx].t), cs);
     const st = showInfo(kbIdx);
     const q = k[kbIdx];
     $('#cLive').textContent = tr(

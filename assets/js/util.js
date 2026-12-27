@@ -1,4 +1,5 @@
 import { LOCALE, FR, tr } from './i18n.js';
+import { currency, inWords, toShown, withSymbol } from './currency.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -9,41 +10,44 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 export const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export function fmtPrice(n) {
+export function fmtShownPrice(n) {
   if (!isNum(n)) return '—';
   const a = Math.abs(n);
   if (a === 0) return '0';
+  if (a >= 1000 && !currency.decimals) return n.toLocaleString(LOCALE, { maximumFractionDigits: 0 });
   if (a >= 100) return n.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (a >= 1) return n.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   return n.toLocaleString(LOCALE, { maximumSignificantDigits: 4 });
 }
+
+export const fmtPrice = (n) => (isNum(n) ? fmtShownPrice(toShown(n)) : '—');
 
 export function fmtNum(n, d = 2) {
   if (!isNum(n)) return '—';
   return n.toLocaleString(LOCALE, { maximumFractionDigits: d, minimumFractionDigits: 0 });
 }
 
-export function fmtUsd(n, d = 2) {
+export function fmtShown(n, d = currency.decimals) {
   if (!isNum(n)) return '—';
-  const s = Math.abs(n).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
-  if (FR) return (n < 0 ? '−' : '') + s + ' $';
-  return (n < 0 ? '−$' : '$') + s;
+  return withSymbol(Math.abs(n).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }), n < 0 ? '−' : '');
 }
 
-export function fmtBig(n) {
-  if (!isNum(n)) return { short: '—', words: '' };
-  const a = Math.abs(n);
+export const fmtUsd = (n, d = currency.decimals) => (isNum(n) ? fmtShown(toShown(n), d) : '—');
+
+export function fmtBig(usdValue) {
+  if (!isNum(usdValue)) return { short: '—', words: '' };
+  const n = toShown(usdValue),
+    a = Math.abs(n);
   const units = FR
-    ? [[1e12, ' Bn', 'billions'], [1e9, ' Md', 'milliards'], [1e6, ' M', 'millions'], [1e3, ' k', 'milliers']]
+    ? [[1e12, '\u00a0Bn', 'billions'], [1e9, '\u00a0Md', 'milliards'], [1e6, '\u00a0M', 'millions'], [1e3, '\u00a0k', 'milliers']]
     : [[1e12, 'T', 'trillion'], [1e9, 'B', 'billion'], [1e6, 'M', 'million'], [1e3, 'K', 'thousand']];
   for (const [v, s, w] of units) {
     if (a >= v) {
       const x = (n / v).toLocaleString(LOCALE, { maximumFractionDigits: 2 });
-      if (FR) return { short: x + s + ' $', words: x + ' ' + w + ' de dollars' };
-      return { short: '$' + x + s, words: '$' + x + ' ' + w };
+      return { short: withSymbol(x + s), words: inWords(x, w) };
     }
   }
-  return { short: fmtUsd(n), words: fmtUsd(n) };
+  return { short: fmtShown(n), words: fmtShown(n) };
 }
 
 export function fmtPct(n, d = 2, sign = true) {
@@ -54,7 +58,7 @@ export function fmtPct(n, d = 2, sign = true) {
   return (n > 0 ? '+' : n < 0 ? '−' : '') + s + pc;
 }
 
-export const usd = (n) => (!isNum(n) ? '—' : FR ? fmtPrice(n) + ' $' : '$' + fmtPrice(n));
+export const usd = (n) => (isNum(n) ? withSymbol(fmtPrice(n)) : '—');
 
 export function chgHtml(n, d = 2) {
   if (!isNum(n)) return '<span>—</span>';
@@ -89,25 +93,7 @@ export const TF = {
   '1w': { ms: 7 * 24 * 60 * 60e3, label: tr('1 week', '1 semaine'), the: tr('in this week', 'sur cette semaine'), per: tr('weekly', 'hebdomadaires') },
 };export const TF_LIST = Object.keys(TF);
 
-const PFX = 'cl_';
-export const store = {
-  get(k, def = null) {
-    try {
-      const v = localStorage.getItem(PFX + k);
-      return v == null ? def : JSON.parse(v);
-    } catch {
-      return def;
-    }
-  },
-  set(k, v) {
-    try {
-      localStorage.setItem(PFX + k, JSON.stringify(v));
-      return true;
-    } catch {
-      return false;
-    }
-  },
-};
+export { store } from './store.js';
 
 export const todayKey = () => {
   const d = new Date();

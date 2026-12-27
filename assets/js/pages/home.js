@@ -1,4 +1,5 @@
 import { $, esc, fmtPrice, fmtPct, fmtBig, chgHtml, fmtTime, fmtDate, usd, isNum, clamp } from '../util.js';
+import { currency, isDollar } from '../currency.js';
 import { getUniverse, getTickers, getGlobal, getFearGreed, srcLine, errorBox } from '../data.js';
 import { explain, explainText, term } from '../ui.js';
 import { tr } from '../i18n.js';
@@ -37,15 +38,15 @@ export const home = {
         <p><button class="btn sm" type="button" data-go="signals">${tr('See explicit BUY / SELL signals for the top 50 coins →', 'Voir les signaux ACHETER / VENDRE des 50 premières cryptos →')}</button></p>
         <div class="tw" role="region" aria-label="${tr('Top coins table', 'Tableau des principales cryptos')}" tabindex="0"><table id="topTbl"><thead><tr>
           <th scope="col"><button type="button" data-sort="base">${tr('Coin', 'Crypto')}</button></th>
-          <th scope="col"><button type="button" data-sort="price">${tr('Price (USDT)', 'Prix (USDT)')}</button></th>
+          <th scope="col"><button type="button" data-sort="price">${tr('Price', 'Prix')} (${isDollar() ? 'USDT' : currency.code})</button></th>
           <th scope="col"><button type="button" data-sort="chg">24h</button></th>
           <th scope="col">${tr('24h low → high', 'Bas → haut 24h')}</th>
           <th scope="col"><button type="button" data-sort="qv">${tr('24h volume', 'Volume 24h')}</button></th></tr></thead><tbody id="topBody"><tr><td colspan="5"><span class="loading">${tr('Loading…', 'Chargement…')}</span></td></tr></tbody></table></div>
         <div id="topSrc"></div>
         ${explainText(
           tr(
-            `<p><b>Price</b>: the last trade price in USDT (≈ US dollars). <b>24h</b>: change versus 24 hours ago. <b>24h low → high</b>: the cheapest and most expensive price of the last day. The marker shows where the price sits now, so a marker at the far right means it is trading near the day’s high.</p><p><b>24h volume</b>: dollar value traded in the last day. Bigger volume usually means a more liquid coin that is harder to manipulate.</p>`,
-            `<p><b>Prix</b> : le prix du dernier échange en USDT (≈ dollars américains). <b>24h</b> : la variation par rapport à il y a 24 heures. <b>Bas → haut 24h</b> : le prix le plus bas et le plus haut de la dernière journée. Le repère montre où se trouve le prix maintenant : tout à droite, il est proche du plus haut du jour.</p><p><b>Volume 24h</b> : la valeur en dollars échangée sur la dernière journée. Un gros volume signifie en général une crypto plus liquide, plus difficile à manipuler.</p>`
+            `<p><b>Price</b>: the last trade price in USDT (≈ US dollars)${isDollar() ? '' : `, converted to ${currency.code}`}. <b>24h</b>: change versus 24 hours ago. <b>24h low → high</b>: the cheapest and most expensive price of the last day. The marker shows where the price sits now, so a marker at the far right means it is trading near the day’s high.</p><p><b>24h volume</b>: value traded in the last day. Bigger volume usually means a more liquid coin that is harder to manipulate.</p>`,
+            `<p><b>Prix</b> : le prix du dernier échange en USDT (≈ dollars américains)${isDollar() ? '' : `, converti en ${currency.code}`}. <b>24h</b> : la variation par rapport à il y a 24 heures. <b>Bas → haut 24h</b> : le prix le plus bas et le plus haut de la dernière journée. Le repère montre où se trouve le prix maintenant : tout à droite, il est proche du plus haut du jour.</p><p><b>Volume 24h</b> : la valeur échangée sur la dernière journée. Un gros volume signifie en général une crypto plus liquide, plus difficile à manipuler.</p>`
           ),
           tr('What do these columns mean?', 'Que veulent dire ces colonnes ?')
         )}
