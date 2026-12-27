@@ -1,20 +1,10 @@
-import { $, $$, esc, store, fmtTime, ago, reducedMotion } from './util.js';
+import { $, $$, esc, store, fmtTime, ago } from './util.js';
 import { GLOSSARY } from './glossary.js';
 import { SOURCES, onStatus, getStatus, statusText, ensureRate, rateText } from './data.js';
 import { CURRENCIES, currency, chosenCode, hasFreshRate, isDollar, loadCurrency, setCurrency } from './currency.js';
 import { LANG, FR, tr, setLang, frType, tfShort } from './i18n.js';
 
 const RATE_WAIT = 3000;
-
-const SQUASH = {
-  scale: ['1 1', '1.7 0.72', '0.76 1.16', '1.1 0.94', '1 1'],
-  offset: [0, 0.3, 0.62, 0.82, 1],
-};
-
-function squash(button) {
-  if (reducedMotion()) return;
-  button.querySelector('.knob').animate(SQUASH, { pseudoElement: '::after', duration: 420, easing: 'ease-out' });
-}
 
 export const isBeginner = () => store.get('beginner', true) !== false;
 
@@ -219,10 +209,7 @@ export function initChrome() {
   langSel.addEventListener('click', () => setLang(FR ? 'en' : 'fr'));
 
   setBeginner(isBeginner());
-  $('#modeBtn').addEventListener('click', (e) => {
-    setBeginner(!isBeginner());
-    squash(e.currentTarget);
-  });
+  $('#modeBtn').addEventListener('click', () => setBeginner(!isBeginner()));
 
   onStatus(renderSources);
   setInterval(() => renderSources(getStatus()), 15000);
