@@ -36,7 +36,7 @@ export const LESSONS_FR = [
     mins: 3,
     body: `<p>Une même crypto peut avoir l’air complètement différente selon l’${term('timeframe', 'unité de temps')}. Un graphique en 15 minutes peut montrer une forte hausse alors que le graphique journalier est en nette tendance baissière.</p>
       <p>Une ${term('trend', 'tendance')}, c’est la direction générale. Une <b>tendance haussière</b> fait des sommets de plus en plus hauts et des creux de plus en plus hauts ; une <b>tendance baissière</b> fait des sommets de plus en plus bas et des creux de plus en plus bas.</p>
-      <div class="key"><b>Règle simple :</b> décidez de la direction sur une grande unité de temps (le journalier), puis servez-vous d’une plus petite (4 h ou 1 h) uniquement pour affiner le moment. Les débutants devraient surtout utiliser les bougies journalières et de 4 heures : moins de bruit, moins de trades impulsifs.</div>`,
+      <div class="key"><b>Règle simple :</b> décidez de la direction sur une grande unité de temps (le journalier), puis servez-vous d’une plus petite (4 h ou 1 h) uniquement pour affiner le moment. Les débutants devraient surtout utiliser les bougies journalières : moins de bruit, moins de trades impulsifs.</div>`,
     quiz: [
       { q: 'Quelle unité de temps montre le plus de bruit aléatoire ?', a: ['1 semaine', '1 jour', '15 minutes'], c: 2, why: 'Les petites unités de temps sont pleines de petits mouvements aléatoires.' },
       { q: 'Une tendance haussière, c’est une suite de…', a: ['Sommets plus hauts et creux plus hauts', 'Sommets plus bas et creux plus bas', 'Sommets et creux identiques'], c: 0, why: 'Chaque hausse va plus haut, et chaque baisse s’arrête plus haut.' },

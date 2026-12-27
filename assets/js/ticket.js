@@ -4,7 +4,8 @@ import { coinField, normCoin, isBeginner, toast, term, go } from './ui.js';
 import { focus, setFocus } from './focus.js';
 import { checklistStatus, autoTick, onChecklist } from './pages/checklist.js';
 import { account, equity, buy, orderProblems, amountForRisk, pnlAt, qtyFor, openOn, toCents, lbl, EMOTIONS, IDEA_SOURCES } from './account.js';
-import { tr } from './i18n.js';
+import { TRAIL_BARS, VOTE, VOTE_MAX_SHARE } from './engine.js';
+import { tr, tfShort } from './i18n.js';
 
 const EXITS = { 3: [3, 6], 5: [5, 10], 10: [10, 20] };
 const SHARES = [10, 25, 50, 100];
@@ -33,6 +34,7 @@ function build() {
           .map(([k, [s, t]]) => `<button type="button" class="chip" data-lv="${k}">−${s} / +${t} %</button>`)
           .join('')}</div>
         <div class="row">${price('tSl', term('stoploss', tr('Stop-loss price', 'Prix du stop-loss')))}${price('tTp', term('takeprofit', tr('Take-profit price', 'Prix du take-profit')))}</div>
+        <label class="tk-trail"><input type="checkbox" id="tTrail" aria-describedby="tTrail-h"> <span id="tTrail-l"></span></label><div class="hint" id="tTrail-h"></div>
       </section>
       <section><h3>${tr('2. How much do you put in?', '2. Combien investissez-vous ?')}</h3>
         <div class="chips" role="group" aria-label="${tr('Preset amounts', 'Montants prédéfinis')}"><button type="button" class="chip" data-size="risk"></button>${SHARES.map(
@@ -52,7 +54,7 @@ function build() {
   document.body.appendChild(dlg);
 
   $('#tClose').onclick = closeTicket;
-  $('#tRisk').onclick = () => go('risk', { coin: T.sym, en: T.price || '', sl: $('#tSl').value, tp: $('#tTp').value });
+  $('#tRisk').onclick = () => go('risk', { coin: T.sym, en: T.price || '', sl: $('#tSl').value, tp: $('#tTp').value, trail: trailing() ? T.trail : '' });
   $('#tCheck').onclick = () => {
     tickPlan();
     go('checklist');
@@ -77,9 +79,11 @@ function build() {
   };
   $('#tCoin').addEventListener('input', debounce(() => dlg.open && cachedCoinList().includes(normCoin($('#tCoin').value)) && typed(), 350));
   $('#tCoin').addEventListener('change', typed);
-  for (const id of ['#tSl', '#tTp'])
+  for (const id of ['#tSl', '#tTp', '#tTrail'])
     $(id).addEventListener('input', () => {
       T.lv = '';
+      if (T.trail === VOTE && id === '#tSl') $('#tTrail').checked = false;
+      if (T.trail === VOTE && id === '#tTrail' && $(id).checked) put('#tSl', T.sig.sl);
       sync();
     });
   $('#tAmt').addEventListener('input', () => {
@@ -90,9 +94,9 @@ function build() {
   $('form', dlg).addEventListener('submit', submit);
 }
 
-export function openTicket({ sym = focus().coin, sl = 0, tp = 0, amt = 0, source = '' } = {}) {
+export function openTicket({ sym = focus().coin, sl = 0, tp = 0, trail = '', amt = 0, source = '' } = {}) {
   if (!dlg) build();
-  T = { sym: null, price: null, sig: sl ? { sl, tp } : null, lv: sl ? 'sig' : '5', size: amt > 0 ? '' : 'risk' };
+  T = { sym: null, price: null, sig: sl ? { sl, tp, trail: !!trail } : null, trail: trail || '1d', lv: sl ? 'sig' : '5', size: amt > 0 ? '' : 'risk' };
   $('#tCoin').value = sym;
   $('#tNote').value = '';
   $('#tEmo').value = '';
@@ -100,6 +104,7 @@ export function openTicket({ sym = focus().coin, sl = 0, tp = 0, amt = 0, source
   put('#tSl', 0);
   put('#tTp', 0);
   put('#tAmt', amt > 0 ? toCents(Math.min(amt, account().cash)) : 0);
+  $('#tTrail').checked = false;
   $('.tk-journal', dlg).open = isBeginner();
   $('#tMsg').hidden = true;
   $('#tBuy').disabled = false;
@@ -120,9 +125,11 @@ function closeTicket() {
 function setCoin(sym) {
   if (T.sym) {
     T.sig = null;
+    T.trail = '1d';
     T.lv = '5';
     put('#tSl', 0);
     put('#tTp', 0);
+    $('#tTrail').checked = false;
   }
   T.sym = sym;
   loadQuote();
@@ -157,10 +164,12 @@ function applyExits() {
   if (T.lv === 'sig' && T.sig) {
     put('#tSl', T.sig.sl);
     put('#tTp', T.sig.tp);
+    $('#tTrail').checked = T.sig.trail;
   } else if (EXITS[T.lv] && T.price) {
     const [s, t] = EXITS[T.lv];
     $('#tSl').value = +(T.price * (1 - s / 100)).toPrecision(6);
     $('#tTp').value = +(T.price * (1 + t / 100)).toPrecision(6);
+    $('#tTrail').checked = false;
   }
 }
 
@@ -169,9 +178,10 @@ function sync() {
     sl = level('#tSl'),
     tp = level('#tTp'),
     cash = account().cash,
-    pct = riskPct();
+    pct = riskPct(),
+    voting = T.trail === VOTE && trailing();
   if (T.size === 'risk') {
-    if (price && sl > 0 && sl < price) $('#tAmt').value = amountForRisk(price, sl, pct);
+    if (price && sl > 0 && sl < price) $('#tAmt').value = amountForRisk(price, sl, pct, voting ? VOTE_MAX_SHARE : undefined);
   } else if (T.size) $('#tAmt').value = toCents((cash * T.size) / 100);
   const amt = num('#tAmt');
   const bad = orderProblems({ amt, sl, tp, price });
@@ -189,16 +199,26 @@ function sync() {
   const away = (v) => (price && v ? fmtPct((v / price - 1) * 100, 1) + tr(' from the current price', ' par rapport au prix actuel') : '');
   hint('#tSl', bad.sl, away(sl) || tr('Sells by itself if the price falls here.', 'Vend tout seul si le prix descend jusque-là.'));
   hint('#tTp', bad.tp, away(tp) || tr('Sells by itself if the price rises here.', 'Vend tout seul si le prix monte jusque-là.'));
+  $('#tTrail').disabled = !sl;
+  $('#tTrail-l').textContent = T.trail === VOTE ? tr('The BTC and ETH rule decides the exit', 'La règle BTC et ETH décide de la sortie') : tr('The stop follows the rise', 'Le stop suit la hausse');
+  $('#tTrail-h').textContent = T.trail === VOTE ? tr(
+    'Sold at the next open if a daily candle closes at or below this price. The price is worked out again after each daily candle. A drop during the day does not sell.',
+    'Vendu à l’ouverture suivante si une bougie journalière clôture à ce prix ou en dessous. Le prix est recalculé après chaque bougie journalière. Une baisse en cours de journée ne vend pas.'
+  ) : tr(
+    `After each closed ${T.trail} candle, the stop moves up to the lowest price of the last ${TRAIL_BARS} candles. It never moves down.`,
+    `Après chaque bougie ${tfShort(T.trail)} clôturée, le stop remonte au plus bas des ${TRAIL_BARS} dernières bougies. Il ne redescend jamais.`
+  );
   hint(
     '#tAmt',
     isNum(amt) ? bad.amt : '',
-    tr(`${fmtUsd(cash)} available.`, `${fmtUsd(cash)} disponibles.`) + (T.size === 'risk' ? ' ' + tr(`Sized so the stop costs about ${fmtNum(pct)}% of the account.`, `Calculé pour que le stop coûte environ ${fmtNum(pct)} % du compte.`) : '')
+    tr(`${fmtUsd(cash)} available.`, `${fmtUsd(cash)} disponibles.`) + (T.size === 'risk' ? ' ' + tr(`Sized so the stop costs about ${fmtNum(pct)}% of the account.`, `Calculé pour que le stop coûte environ ${fmtNum(pct)} % du compte.`) + (voting ? ' ' + tr(`At most ${VOTE_MAX_SHARE * 100}% of the account. This is a target, not a limit: in tests, almost half of the losing trades cost more, up to 3.2% of the account.`, `Au plus ${VOTE_MAX_SHARE * 100} % du compte. C’est une cible, pas une limite : dans les tests, presque la moitié des trades perdants ont coûté plus, jusqu’à 3,2 % du compte.`) : '') : '')
   );
 
-  $('#tSum').innerHTML = price && amt > 0 && !Object.keys(bad).length ? summary(amt, price, sl, tp) : '';
+  $('#tSum').innerHTML = price && amt > 0 && !Object.keys(bad).length ? summary(amt, price, sl, tp, trailing()) : '';
   $('#tBuy').textContent = T.sym && amt > 0 ? tr(`Buy ${T.sym} for ${fmtUsd(amt)}`, `Acheter ${T.sym} pour ${fmtUsd(amt)}`) : tr('Buy', 'Acheter');
 }
 
+const trailing = () => !!level('#tSl') && $('#tTrail').checked;
 const resultAt = (amt, price, level) => pnlAt({ qty: qtyFor(amt, price), cost: amt }, level);
 
 function tickPlan() {
@@ -208,9 +228,9 @@ function tickPlan() {
   if (!T.price || !(amt > 0)) return;
   const loss = sl ? -resultAt(amt, T.price, sl) : 0;
   autoTick({
-    plan: !!(sl && tp),
+    plan: !!sl && (!!tp || trailing()),
     size: !!sl && loss <= equity() * MAX_LOSS,
-    rr: !!(sl && tp) && resultAt(amt, T.price, tp) >= 1.5 * loss,
+    rr: !!sl && (tp ? resultAt(amt, T.price, tp) >= 1.5 * loss : trailing()),
     journal: !!$('#tNote').value.trim(),
   });
 }
@@ -227,7 +247,7 @@ function hint(id, problem, text) {
   $(id).setAttribute('aria-invalid', String(!!problem));
 }
 
-function summary(amt, price, sl, tp) {
+function summary(amt, price, sl, tp, trail) {
   const loss = sl ? resultAt(amt, price, sl) : null,
     gain = tp ? resultAt(amt, price, tp) : null,
     lossPct = sl ? (-loss / equity()) * 100 : 0;
@@ -238,7 +258,8 @@ function summary(amt, price, sl, tp) {
     lossPct > MAX_LOSS * 100 && tr(`The stop would cost ${fmtNum(lossPct, 1)}% of the account. Above 2%, losing streaks hurt a lot.`, `Le stop coûterait ${fmtNum(lossPct, 1)} % du compte. Au-delà de 2 %, les séries de pertes font très mal.`),
     held && tr(`You already have ${held} open trade${held > 1 ? 's' : ''} on ${T.sym}.`, `Vous avez déjà ${held} trade${held > 1 ? 's' : ''} ouvert${held > 1 ? 's' : ''} sur ${T.sym}.`),
   ].filter(Boolean);
-  return `<div class="tk-sum">${cell(tr('If stop hit', 'Si stop touché'), sl ? fmtUsd(loss) : '—', 'down')}${cell(tr('If target hit', 'Si objectif touché'), tp ? (gain > 0 ? '+' : '') + fmtUsd(gain) : '—', gain > 0 ? 'up' : 'down')}${cell(
+  if (trail && T.trail === VOTE && amt > equity() * VOTE_MAX_SHARE + 0.01) warn.push(tr(`The BTC and ETH rule puts at most ${VOTE_MAX_SHARE * 100}% of the account in one coin.`, `La règle BTC et ETH met au plus ${VOTE_MAX_SHARE * 100} % du compte dans une crypto.`));
+  return `<div class="tk-sum">${cell(tr('If stop hit', 'Si stop touché'), sl ? fmtUsd(loss) : '—', 'down')}${cell(tr('If target hit', 'Si objectif touché'), tp ? (gain > 0 ? '+' : '') + fmtUsd(gain) : trail ? tr('no fixed target', 'pas d’objectif fixe') : '—', !tp ? '' : gain > 0 ? 'up' : 'down')}${cell(
     tr('Risk / reward', 'Risque / gain'),
     sl && tp ? `1 : ${fmtNum(gain / -loss, 1)}` : '—'
   )}</div>${warn.map((w) => `<p class="warn">⚠ ${esc(w)}</p>`).join('')}`;
@@ -273,7 +294,7 @@ async function submit(e) {
   try {
     tickPlan();
     const cl = checklistStatus();
-    const p = await buy({ sym, amt, sl, tp, note: $('#tNote').value.trim(), emotion: $('#tEmo').value, source: $('#tSrc').value, checklist: `${cl.done}/${cl.total}` });
+    const p = await buy({ sym, amt, sl, tp, trail: trailing() ? T.trail : '', note: $('#tNote').value.trim(), emotion: $('#tEmo').value, source: $('#tSrc').value, checklist: `${cl.done}/${cl.total}` });
     closeTicket();
     toast(tr(`Test trade opened: ${sym} at ${usd(p.entry)}.`, `Test trade ouvert : ${sym} à ${usd(p.entry)}.`));
   } catch (err) {

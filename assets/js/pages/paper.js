@@ -6,7 +6,8 @@ import { LWC, makeChart } from '../chartkit.js';
 import { FEE, account, equity, openPnl, openOn, pnlAt, priceOf, priceStatus, onAccount, sell, setLevels, resetAccount, restoreAccount, lbl } from '../account.js';
 import { focus } from '../focus.js';
 import { openTicket } from '../ticket.js';
-import { tr } from '../i18n.js';
+import { TRAIL_BARS, VOTE } from '../engine.js';
+import { tr, tfShort } from '../i18n.js';
 
 let mounted = false, eqChart = null;
 
@@ -27,7 +28,9 @@ export function mountPaper({ bar, trades, journal }) {
       <details class="how"><summary class="linkbtn">${tr('How do test trades work?', 'Comment fonctionnent les test trades ?')}</summary><ul>
         <li>${tr(`Pretend money, real Binance prices, ${fmtNum(FEE * 100, 1)}% fee per buy and per sell, like a real exchange. Saved only in this browser.`, `Argent fictif, vrais prix Binance, ${fmtNum(FEE * 100, 1)} % de frais à chaque achat et vente, comme sur une vraie plateforme. Enregistré uniquement dans ce navigateur.`)}</li>
         <li>${tr('Buying and selling use a <b>fresh price</b> fetched at the moment you confirm.', 'L’achat et la vente utilisent un <b>prix frais</b> récupéré au moment où vous confirmez.')}</li>
-        <li>${tr('Stops and targets are checked every 30 seconds while this site is open in any section. When you come back later, the real candles since your last visit are replayed to see whether a stop or target was hit while you were away.', 'Stops et objectifs sont vérifiés toutes les 30 secondes tant que le site est ouvert, quelle que soit la section. Quand vous revenez plus tard, les vraies bougies depuis votre dernière visite sont rejouées pour voir si un stop ou un objectif a été touché en votre absence.')}</li>
+        <li>${tr('Stops and targets are checked every 30 seconds while this site is open in any section. When you come back later, the real candles since the last check are replayed to see whether a stop or target was hit while you were away.', 'Stops et objectifs sont vérifiés toutes les 30 secondes tant que le site est ouvert, quelle que soit la section. Quand vous revenez plus tard, les vraies bougies depuis la dernière vérification sont rejouées pour voir si un stop ou un objectif a été touché en votre absence.')}</li>
+        <li>${tr(`With “the stop follows the rise”, the stop moves up to the lowest price of the last ${TRAIL_BARS} candles each time a candle closes. It never moves down.`, `Avec « le stop suit la hausse », le stop remonte au plus bas des ${TRAIL_BARS} dernières bougies à chaque clôture. Il ne redescend jamais.`)}</li>
+        <li>${tr('With the BTC and ETH rule, a drop during the day does not sell. The trade is sold at the next open when a daily candle closes at or below the exit price. That price is worked out again every day and can also move down. A target, if you set one, still sells as soon as it is reached.', 'Avec la règle BTC et ETH, une baisse en cours de journée ne vend pas. Le trade est vendu à l’ouverture suivante quand une bougie journalière clôture au prix de sortie ou en dessous. Ce prix est recalculé chaque jour et peut aussi baisser. Un objectif, si vous en mettez un, vend dès qu’il est atteint.')}</li>
         <li>${tr('If both the stop and the target fall inside the same candle, the stop is assumed to have hit first (the cautious assumption).', 'Si le stop et l’objectif sont tous deux dans la même bougie, on suppose que le stop a été touché en premier (hypothèse prudente).')}</li>
         <li>${tr(`Real trading has extra costs this cannot model exactly: ${term('slippage', 'slippage')}, ${term('spread', 'spread')}, and your own nerves.`, `Le vrai trading a des coûts que cette simulation ne peut pas reproduire exactement : ${term('slippage', 'glissement')}, ${term('spread', 'écart')}, et vos propres nerfs.`)}</li>
       </ul></details></details>`;
@@ -87,7 +90,7 @@ function renderBar() {
 function renderOpen() {
   const { pos } = account(),
     box = $('#pOpen'),
-    { ts, err } = priceStatus();
+    { ts, err, pending } = priceStatus();
   $('#pTitle').textContent = tr(`My open trades (${pos.length})`, `Mes trades ouverts (${pos.length})`);
   $('#pTotal').innerHTML = pos.length ? signed(openPnl()) : '';
   $('#pNone').hidden = pos.length > 0;
@@ -104,14 +107,15 @@ function renderOpen() {
     }
     $('.pos-live', el).innerHTML = liveHtml(p);
   }
-  $('#pTickSrc').innerHTML = !pos.length
+  const replay = pending.length && pos.length ? `<p class="warn">${tr(`⚠ ${pending.map(esc).join(', ')}: the time you were away is not fully checked yet. New try every 30 seconds.`, `⚠ ${pending.map(esc).join(', ')} : la durée de votre absence n’est pas encore entièrement vérifiée. Nouvel essai toutes les 30 secondes.`)}</p>` : '';
+  $('#pTickSrc').innerHTML = replay + (!pos.length
     ? ''
     : ts
     ? srcLine('binance', ts, tr('checked every 30 s', 'vérifié toutes les 30 s')) +
       (err ? `<p class="warn" role="alert">${tr(`⚠ Latest price check failed: ${esc(err)} Stops are not being checked until prices are back.`, `⚠ La dernière vérification des prix a échoué : ${esc(err)} Les stops ne sont pas vérifiés tant que les prix ne reviennent pas.`)}</p>` : '')
     : err
     ? errorBox(err)
-    : `<div class="loading">${tr('Fetching prices…', 'Récupération des prix…')}</div>`;
+    : `<div class="loading">${tr('Fetching prices…', 'Récupération des prix…')}</div>`);
 }
 
 const cardOf = (id) => [...$('#pOpen').children].find((el) => el.dataset.pos === id);
@@ -122,7 +126,7 @@ function liveHtml(p) {
   const vs = (v) => fmtPct((v / p.entry - 1) * 100, 1);
   return `<div class="flex pos-head"><h3><a href="#/chart?coin=${esc(p.sym)}">${esc(p.sym)}</a></h3><span class="spacer"></span><span class="tnum">${pl == null ? '—' : `<b>${signed(pl)}</b> ${chgHtml((pl / p.cost) * 100, 1)}`}</span></div>
     ${track(p, now)}
-    <div class="pos-lv"><span>${p.sl ? `Stop <b class="down">${fmtPrice(p.sl)}</b> ${vs(p.sl)}` : `<span class="warn">⚠ ${tr('No stop-loss', 'Pas de stop-loss')}</span>`}</span><span>${p.tp ? `${tr('Target', 'Objectif')} <b class="up">${fmtPrice(p.tp)}</b> ${vs(p.tp)}` : tr('No target', 'Pas d’objectif')}</span></div>
+    <div class="pos-lv"><span>${p.sl ? `${p.trail === VOTE ? tr('Sold if a day closes at', 'Vendu si le jour clôture à') : 'Stop'} <b class="down">${fmtPrice(p.sl)}</b> ${vs(p.sl)}` : `<span class="warn">⚠ ${tr('No stop-loss', 'Pas de stop-loss')}</span>`}</span><span>${p.tp ? `${tr('Target', 'Objectif')} <b class="up">${fmtPrice(p.tp)}</b> ${vs(p.tp)}` : p.trail === VOTE ? tr('BTC and ETH rule', 'Règle BTC et ETH') : p.trail ? tr(`Stop follows the rise (${p.trail})`, `Le stop suit la hausse (${tfShort(p.trail)})`) : tr('No target', 'Pas d’objectif')}</span></div>
     <p class="note">${tr('Bought', 'Acheté')} ${fmtUsd(p.cost)} ${tr('at', 'à')} ${fmtPrice(p.entry)} · ${tr('now', 'actuel')} <b>${isNum(now) ? fmtPrice(now) : '—'}</b> · ${ago(p.ts)}</p>`;
 }
 
@@ -142,16 +146,29 @@ function openForm(id, act) {
     $(`[data-act="${act}"]`, el)?.focus();
   };
   const field = (name, label, v) => `<div><label for="${name}-${esc(id)}">${label}</label><input id="${name}-${esc(id)}" name="${name}" type="number" inputmode="decimal" min="0" step="any" value="${v || ''}"></div>`;
-  const selling = act === 'sell';
+  const selling = act === 'sell',
+    voting = p.trail === VOTE;
   box.innerHTML = `<form class="info" novalidate>${
     selling
       ? `<label for="ls-${esc(id)}">${tr('What did you learn from this trade? (optional)', 'Qu’avez-vous appris de ce trade ? (facultatif)')}</label><textarea id="ls-${esc(id)}" name="lesson" rows="2" placeholder="${tr('e.g. next time I will stick to the plan', 'ex. la prochaine fois je m’en tiendrai au plan')}"></textarea>`
-      : `<div class="row" style="margin:0">${field('sl', tr('Stop-loss price', 'Prix du stop-loss'), p.sl)}${field('tp', tr('Take-profit price', 'Prix du take-profit'), p.tp)}</div><p class="hint">${tr('Leave empty for none.', 'Laissez vide pour ne pas en mettre.')}</p>`
+      : `<div class="row" style="margin:0">${field('sl', tr('Stop-loss price', 'Prix du stop-loss'), p.sl)}${field('tp', tr('Take-profit price', 'Prix du take-profit'), p.tp)}</div><p class="hint">${tr('Leave empty for none.', 'Laissez vide pour ne pas en mettre.')}</p><label class="tk-trail"><input type="checkbox" name="trail"${p.trail ? ' checked' : ''}> ${voting ? tr('The BTC and ETH rule decides the exit', 'La règle BTC et ETH décide de la sortie') : `${tr('The stop follows the rise', 'Le stop suit la hausse')} (${tfShort(p.trail || '1d')})`}</label>`
   }<div class="flex" style="margin-top:8px"><button class="btn sm" type="submit">${selling ? tr('Sell at market price', 'Vendre au prix du marché') : tr('Save', 'Enregistrer')}</button><button class="btn ghost sm" type="button">${tr('Cancel', 'Annuler')}</button></div><p class="note" role="status"></p></form>`;
   const form = $('form', box),
     submit = $('[type="submit"]', form),
     msg = $('[role="status"]', form);
-  (selling ? submit : $('input', form)).focus();
+  const { sl, trail } = form.elements;
+  const lockStop = () => {
+    sl.disabled = voting && trail.checked;
+    if (sl.disabled) sl.value = p.sl;
+    trail.disabled = !(parseFloat(sl.value) > 0);
+  };
+  if (!selling) {
+    lockStop();
+    trail.addEventListener('change', lockStop);
+    sl.addEventListener('input', lockStop);
+  }
+  const shownStop = sl?.value;
+  (selling ? submit : $('input:not(:disabled)', form)).focus();
   $('[type="button"]', form).onclick = close;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -164,7 +181,7 @@ function openForm(id, act) {
         if (t) toast(tr(`Sold ${t.sym} at ${usd(t.exit)}: ${fmtUsd(t.pnl)}.`, `${t.sym} vendu à ${usd(t.exit)} : ${fmtUsd(t.pnl)}.`));
         $('#pTitle').closest('summary').focus({ preventScroll: true });
       } else {
-        await setLevels(id, parseFloat(form.elements.sl.value) || 0, parseFloat(form.elements.tp.value) || 0);
+        await setLevels(id, sl.value === shownStop ? undefined : parseFloat(sl.value) || 0, parseFloat(form.elements.tp.value) || 0, trail.checked && !trail.disabled ? p.trail || '1d' : '');
         close();
         toast(tr('Stop and target updated.', 'Stop et objectif mis à jour.'));
       }

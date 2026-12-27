@@ -1,12 +1,13 @@
 import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, store, isNum } from '../util.js';
 import { getPrice, srcLine } from '../data.js';
 import { explain, coinField, normCoin, term } from '../ui.js';
-import { equity } from '../account.js';
+import { equity, knownTrail } from '../account.js';
 import { focus } from '../focus.js';
 import { openTicket } from '../ticket.js';
+import { VOTE, VOTE_MAX_SHARE } from '../engine.js';
 import { tr } from '../i18n.js';
 
-let root;
+let root, trail = '';
 const F = ['rBal', 'rPct', 'rEn', 'rSl', 'rTp', 'rFee'];
 
 const field = (id, label, hint, attrs) =>
@@ -58,7 +59,14 @@ export const risk = {
       $('#rBal').value = equity().toFixed(2);
       calc();
     };
+    const dropTrail = () => {
+      trail = '';
+      calc();
+    };
+    $('#rCoin').addEventListener('input', dropTrail);
+    $('#rSl').addEventListener('input', () => trail === VOTE && dropTrail());
     $('#rEx').onclick = () => {
+      trail = '';
       $('#rCoin').value = '';
       $('#rBal').value = 1000;
       $('#rPct').value = 1;
@@ -69,13 +77,14 @@ export const risk = {
     };
     $('#rClr').onclick = () => {
       ['rEn', 'rSl', 'rTp'].forEach((i) => ($('#' + i).value = ''));
+      trail = '';
       calc();
     };
     root.addEventListener('click', (e) => {
       const b = e.target.closest('#rToPaper');
       if (!b) return;
       root.close();
-      openTicket({ sym: normCoin($('#rCoin').value), sl: +$('#rSl').value, tp: +$('#rTp').value, amt: +b.dataset.amt });
+      openTicket({ sym: normCoin($('#rCoin').value), sl: +$('#rSl').value, tp: +$('#rTp').value, trail, amt: +b.dataset.amt });
     });
     calc();
   },
@@ -83,6 +92,7 @@ export const risk = {
     if (!$('#rCoin').value && !$('#rEn').value) $('#rCoin').value = focus().coin;
     if (p.coin) $('#rCoin').value = normCoin(p.coin);
     if (p.en || p.sl) {
+      trail = knownTrail(p.trail);
       for (const [id, v] of [['#rEn', p.en], ['#rSl', p.sl], ['#rTp', p.tp]]) $(id).value = +v ? +(+v).toPrecision(8) : '';
       history.replaceState(null, '', '#/risk');
       calc();
@@ -169,11 +179,13 @@ function calc() {
         `Le gain ne vaut que ${fmtNum(r.rr, 2)}× le risque. Il faudrait gagner plus de ${fmtNum(r.be * 100, 0)} % des trades de ce type juste pour être à l’équilibre.`
       )
     );
-  if (r.rr == null) W.push(tr('No take-profit set. Decide in advance where you will take the gain: “I’ll see” usually turns into holding too long.', 'Pas de take-profit. Décidez à l’avance où vous prendrez le gain : « on verra » finit souvent en position gardée trop longtemps.'));
+  if (r.rr == null && !trail) W.push(tr('No take-profit set. Decide in advance where you will take the gain: “I’ll see” usually turns into holding too long.', 'Pas de take-profit. Décidez à l’avance où vous prendrez le gain : « on verra » finit souvent en position gardée trop longtemps.'));
 
   const card = (k, v, w, exp) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span>${w ? `<span class="w">${w}</span>` : ''}${exp}</div>`;
   const streak = [3, 5, 10].map((n) => ({ n, left: bal * (1 - pct / 100) ** n }));
-  const affordable = Math.min(r.cost, bal);
+  const most = trail === VOTE ? bal * VOTE_MAX_SHARE : bal,
+    affordable = Math.min(r.cost, most);
+  if (trail === VOTE && r.cost > most) W.push(tr(`The BTC and ETH rule puts at most ${VOTE_MAX_SHARE * 100}% of the account in one coin. The test trade will use ${fmtUsd(most)}.`, `La règle BTC et ETH met au plus ${VOTE_MAX_SHARE * 100} % du compte dans une crypto. Le test trade utilisera ${fmtUsd(most)}.`));
   const share = fmtPct((r.cost / bal) * 100, 0, false);
   out.innerHTML = `
     ${
@@ -277,7 +289,7 @@ function ladder(d) {
     <div class="lv" style="top:${y(d.en)}%;border-color:var(--v2);padding-left:54px"><b>${tr('Entry', 'Entrée')}</b> ${fmtPrice(d.en)}</div>
     <div class="lv" style="top:${y(d.sl)}%;border-color:var(--r);padding-left:54px"><b class="down">${tr('Stop', 'Stop')}</b> ${fmtPrice(d.sl)} <span class="muted">(${fmtPct(-d.r.stopPct, 2)}, −${fmtUsd(d.r.riskAmt)})</span></div>
   </div>
-  <p class="note">${tr('Green area: where you would be in profit. Red area: the loss you accept.', 'Zone verte : là où vous seriez en gain. Zone rouge : la perte que vous acceptez.')} ${
-    d.tp ? tr(`The green area is ${fmtNum(d.r.rr, 1)}× as tall as the red (after fees).`, `La zone verte est ${fmtNum(d.r.rr, 1)}× plus haute que la rouge (après frais).`) : ''
+  <p class="note">${tr('Red area: the loss you accept.', 'Zone rouge : la perte que vous acceptez.')} ${
+    d.tp ? tr('Green area: where you would be in profit.', 'Zone verte : là où vous seriez en gain.') + ' ' + tr(`The green area is ${fmtNum(d.r.rr, 1)}× as tall as the red (after fees).`, `La zone verte est ${fmtNum(d.r.rr, 1)}× plus haute que la rouge (après frais).`) : trail ? tr('No fixed target: the exit price follows the rise.', 'Pas d’objectif fixe : le prix de sortie suit la hausse.') : ''
   }</p>`;
 }

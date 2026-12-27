@@ -31,7 +31,7 @@ What links them:
 
 - **One coin everywhere** (`focus.js`): the chart, the verdict, "What if" and the ticket share the same coin and timeframe.
 - **One plan**: a signal, a verdict or the risk calculator fills in the ticket; open test trades are drawn on the chart.
-- **The checklist ticks what the site can verify** (market looked at, coin analysed, stop and target set…).
+- **The checklist ticks what the site can verify** (market looked at, coin analysed, stop and exit set…).
   Questions about you stay manual, and an item you set by hand is never changed.
 
 ## Run it
@@ -79,12 +79,88 @@ assets/js/pages/*.js       one module per section
 vendor/lightweight-charts/ TradingView Lightweight Charts 5.3.0 (Apache-2.0), installed locally
 vendor/fonts/syne/         Syne variable font (OFL-1.1, weight 400–800), self-hosted
 serve.mjs                  optional local server
-tests/account.test.mjs     practice account tests: node --test tests/account.test.mjs
+tests/account.test.mjs     practice account tests: orders, following exits, replay after an absence
+tests/engine.test.mjs      BUY rules, trend vote, stops and track-record replay tests
 backup/index-original.html the previous single-file version
+backup/2026-12-27-before-new-rules/  the files as they were before the rules below
 ```
 
 To update Lightweight Charts: `npm i lightweight-charts` in any temp folder and copy
 `dist/lightweight-charts.standalone.production.mjs` over the vendored file.
+
+Run the tests with `node --test tests/account.test.mjs tests/engine.test.mjs`.
+
+## The BUY rules and how they were tested
+
+Everything lives in `assets/js/engine.js`. `config/signals.json` is not read by the site: editing it changes nothing.
+
+### BTC and ETH on 1d: the trend vote
+
+- **Vote:** nine trends are measured on daily closes, over 5, 10, 20, 30, 60, 90, 150, 250 and 360 days (`VOTE_BARS`).
+  A trend starts when a close is above every close of its period. It ends when a close is at or below the middle of the
+  price channel of that period; the level of each trend only moves up.
+- **Entry:** at least 5 of the 9 trends are running (`VOTES_NEEDED`).
+- **Exit:** at the next open after a daily close leaves fewer than 5. A drop during the day does not sell.
+- **Size:** the loss at the first exit price is about 1% of the account, with at most half of the account per coin
+  (`VOTE_MAX_SHARE`). This is a target, not a limit. The exit price can also move down during a trade.
+
+The idea and the nine periods come from published research (Zarattini, Pagani and Barbon, "Catching Crypto Trends", 2025).
+The need for 5 votes was fixed before looking at the results. Entry at the next open, 0.1% fee and 0.05% slippage per side.
+
+| Period | The rule | Largest drop | Just holding | Largest drop |
+|---|---|---|---|---|
+| 2012–2017, BTC only (Bitstamp prices) | +1,669% | 62% | +135,774% | 85% |
+| 2018–2022 | +481% | 24% | +42% | 88% |
+| 2023–2024 | +43% | 21% | +322% | 34% |
+| 2025–2026 | −7% | 15% | −50% | 69% |
+| 2018–2026 in one go | +672% | 31% | +187% | 88% |
+
+Limits:
+
+- The rule avoids most of the big crashes. It lost 7% in 2025–2026, and earns less than holding in strong rises.
+- The test account has stayed below its March 2024 peak since then.
+- The choice of BTC and ETH only, and of selling on the daily close, was made after seeing 2018–2026. Only 2012–2017 is
+  a check on data that played no part in these choices.
+- The same signal moved to random dates did worse in 97% of cases over 2018–2026, but only in 68% over 2023–2026.
+  With half of the account in each coin at every signal, the figures are 98% and 83%.
+- Almost half of the losing trades cost more than 1% of the account, up to 3.2%: a drop during the day does not sell.
+- Most of the gain comes from 2018–2022, and a single BTC trade (October 2020 to April 2021) made a large part of it.
+- 119 trades in 2018–2026, 34% of them won. A few long rises make the gain.
+- Acting one day late gave +311%, +19% and −13% on the last three periods.
+- 2018–2024 is not new data for the authors of the research. 2012–2014 and most of 2025–2026 probably are.
+
+### Other coins and timeframes: breakout (experimental)
+
+- **Entry:** the higher timeframe is bullish (at least 80% of up to 7 checks) and the last candle closed above the
+  highest price of the 20 candles before it. On 1w, which has no higher timeframe, EMA 20 must be above EMA 50 instead.
+- **Stop:** 2.5 × ATR(14) below the close, then it follows the lowest price of the last 10 closed candles. No fixed target.
+
+Replay on Binance 1d candles: top 50 coins by volume at each date, delisted coins included, entry at the next open,
+0.1% fee and 0.05% slippage per side, 1% risk per trade.
+
+| Period | These rules | Largest drop | Previous rules | Largest drop | Holding BTC |
+|---|---|---|---|---|---|
+| 2018–2022 | +559% | 43% | −8% | 77% | +21% |
+| 2023–2024 | +41% | 29% | −26% | 65% | +466% |
+| 2025–2026 | +12% | 18% | −81% | 82% | −47% |
+
+The rules were chosen among about 670 variants on 2018–2024. 2025–2026 was tested once, afterwards.
+
+Limits:
+
+- The gain over the previous rules held on 2025–2026: +6.8 points per month, 95% interval +2.9 to +10.8.
+- A profit is not proven. The average result per trade in 2025–2026 is +0.17R, 95% interval −0.37 to +0.89.
+  Without ZEC, that period ends at −18%.
+- About 2 trades in 3 lose, and 3 in 4 in 2025–2026. A few big winners make all the gain.
+- Buying 8 hours after the daily close cut the 2023–2024 gain from 41% to 24%.
+- 1d is the only timeframe with a gain in all three periods. 4h: +376%, then −69%, then −60%.
+  1w: +157%, then +90%, then −26%. 15m and 1h were not tested.
+
+### Test trades
+
+Trades opened before these rules keep their fixed stop and target. When the site was closed, asleep or offline, the candles
+missed are replayed before the live price is used, so a stop hit in the meantime is not forgotten. If a replay fails, it is
+tried again every 30 seconds.
 
 ## Data stored in the browser
 

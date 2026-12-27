@@ -40,7 +40,7 @@ const L_EN = [
     mins: 3,
     body: `<p>The same coin can look completely different on different ${term('timeframe', 'timeframes')}. A 15-minute chart can show a sharp rally while the daily chart is in a clear down-trend.</p>
       <p>A ${term('trend', 'trend')} is the overall direction. An <b>up-trend</b> makes higher highs and higher lows, a <b>down-trend</b> makes lower highs and lower lows.</p>
-      <div class="key"><b>Rule of thumb:</b> decide the direction on a bigger timeframe (daily), then use a smaller one (4h or 1h) only to fine-tune timing. Beginners should mostly use daily and 4-hour candles: less noise, fewer impulsive trades.</div>`,
+      <div class="key"><b>Rule of thumb:</b> decide the direction on a bigger timeframe (daily), then use a smaller one (4h or 1h) only to fine-tune timing. Beginners should mostly use daily candles: less noise, fewer impulsive trades.</div>`,
     quiz: [
       { q: 'Which timeframe shows the most random noise?', a: ['1 week', '1 day', '15 minutes'], c: 2, why: 'Short timeframes are full of random wiggles.' },
       { q: 'An up-trend is a series of…', a: ['Higher highs and higher lows', 'Lower highs and lower lows', 'Equal highs and lows'], c: 0, why: 'Each rally goes higher and each dip stops higher.' },

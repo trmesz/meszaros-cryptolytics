@@ -417,6 +417,7 @@ td.wrap { white-space: normal; text-align: left; min-width: 160px; }
 .ticket .row { margin-bottom: 0; }
 .ticket input[aria-invalid='true'] { border-color: var(--r); }
 .ticket .hint.down { color: var(--r); }
+.tk-trail { display: flex; align-items: center; gap: 8px; min-height: var(--tap); margin: 6px 0 0; }
 .tk-price { font-size: 16px; margin: 8px 0 0; }
 .tk-price b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .tk-journal { border-top: 1px solid var(--b); margin-top: 14px; }

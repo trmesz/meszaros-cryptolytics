@@ -1,14 +1,15 @@
 import { $, esc, fmtPrice, fmtPct, fmtNum, fmtBig, fmtDate, fmtTime, chgHtml, usd, TF } from '../util.js';
 import { getUniverse, getKlines, srcLine, errorBox } from '../data.js';
-import { explainText, tfSeg, segValue, term } from '../ui.js';
-import { analyzeCandles, verdict, levels, trackRecord, HIGHER, HIGH_VOL, RULEBOOK } from '../engine.js';
-import { onAccount, refreshPrices } from '../account.js';
+import { explainText, tfSeg, segValue, term, toast } from '../ui.js';
+import { analyzeCandles, verdict, levels, trackRecord, testNote, usesVote, barsFor, MAJORS, VOTE_BARS, VOTES_NEEDED, HIGHER, HIGH_VOL, RULEBOOK } from '../engine.js';
+import { onAccount, refreshPrices, candleStart } from '../account.js';
 import { openTicket } from '../ticket.js';
 import { mountPaper, renderPaper, showTrade, heldHtml } from './paper.js';
-import { tr, tfShort } from '../i18n.js';
+import { tr, tfShort, LOCALE } from '../i18n.js';
 
 const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
 const THIN = 10e6;
+const DAILY_CLOSE = new Date(new Date().setUTCHours(0, 0, 0, 0)).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const W_BUY = tr('BUY', 'ACHETER'),
   W_SELL = tr('SELL', 'VENDRE'),
   W_WAIT = tr('WAIT', 'ATTENDRE');
@@ -42,13 +43,22 @@ export const signals = {
           'Beginners: use <b>1d</b> (daily) signals. They change slowly and are less noisy. A daily signal is checked against the weekly trend before it can say BUY or SELL.',
           'Débutants : utilisez les signaux <b>1j</b> (journaliers). Ils changent lentement et sont moins bruités. Un signal journalier est confronté à la tendance hebdomadaire avant de pouvoir dire ACHETER ou VENDRE.'
         )}</p>
+        <p class="note">${tr(
+          `A daily candle closes at ${DAILY_CLOSE} your time. Look soon after, once a day: in tests, acting one day late cut the 2023–2024 gain of the BTC and ETH rule from 43% to 19%.`,
+          `Une bougie journalière clôture à ${DAILY_CLOSE}, heure locale. Regardez peu après, une fois par jour : dans les tests, agir avec un jour de retard a réduit le gain 2023–2024 de la règle BTC et ETH de 43 % à 19 %.`
+        )}</p>
+        ${testResults()}
       </div>
       <div id="sOut"></div>
       <div class="card"><h2>${tr('How a coin gets each label', 'Comment une crypto obtient chaque étiquette')}</h2>
         <ul>
           <li>${tr(
-            '<b class="up">BUY</b>: at least 80% of the 7 checks (trend, momentum, stretch) are bullish, RSI is under 70, and the bigger timeframe is not bearish. The plan is entry at the last close, stop-loss 1.5 × ATR below, target 1.5 × that distance above.',
-            '<b class="up">ACHETER</b> : au moins 80 % des 7 vérifications (tendance, momentum, extension) sont haussières, le RSI est sous 70, et l’unité de temps supérieure n’est pas baissière. Le plan : entrée à la dernière clôture, stop-loss 1,5 × ATR en dessous, objectif à 1,5 × cette distance au-dessus.'
+            `<b>BTC and ETH on 1d</b> have their own rule: BUY while at least ${VOTES_NEEDED} of ${VOTE_BARS.length} trends, from 5 to 360 days, are running. Otherwise stay in cash. The labels below are for the other coins and timeframes.`,
+            `<b>BTC et ETH en 1j</b> ont leur propre règle : ACHETER tant qu’au moins ${VOTES_NEEDED} tendances sur ${VOTE_BARS.length}, de 5 à 360 jours, sont en cours. Sinon, rester en argent. Les étiquettes ci-dessous concernent les autres cryptos et unités de temps.`
+          )}</li>
+          <li>${tr(
+            '<b class="up">BUY</b>: the bigger timeframe is bullish (on 1w: EMA 20 above EMA 50), and the last candle closed above the highest price of the 20 candles before it. The stop-loss starts 2.5 × ATR below, then follows the rise. There is no fixed target.',
+            '<b class="up">ACHETER</b> : l’unité de temps supérieure est haussière (en 1sem : EMA 20 au-dessus de l’EMA 50), et la dernière bougie a clôturé au-dessus du plus haut des 20 bougies précédentes. Le stop-loss part de 2,5 × ATR en dessous, puis suit la hausse. Il n’y a pas d’objectif fixe.'
           )}</li>
           <li>${tr(
             '<b class="down">SELL</b>: at most 20% of checks are bullish, RSI is above 30, and the bigger timeframe is not bullish. For spot holders that means sell or reduce; for everyone else, do not buy.',
@@ -56,8 +66,8 @@ export const signals = {
           )}</li>
           <li>${tr('<b class="warn">WAIT</b>: everything else. No clear setup, or a setup blocked by a safety rule.', '<b class="warn">ATTENDRE</b> : tout le reste. Pas de configuration claire, ou une configuration bloquée par une règle de sécurité.')}</li>
           <li>${tr(
-            '<b>Track record</b>: every past signal of the same type on that coin and timeframe is replayed on real candles with the same stop and target, fees included. The higher-timeframe filter is not applied in the replay. “+2.3R” means the signals together made 2.3 times the amount risked per trade.',
-            '<b>Historique</b> : chaque signal passé du même type, sur cette crypto et cette unité de temps, est rejoué sur les vraies bougies avec le même stop et le même objectif, frais inclus. Le filtre de l’unité de temps supérieure n’est pas appliqué dans ce rejeu. « +2,3R » signifie que l’ensemble des signaux a rapporté 2,3 fois le montant risqué par trade.'
+            '<b>Track record</b>: every past signal of the same type on that coin and timeframe is replayed on real candles with the same rules, fees included. “+2.3R” means the signals together made 2.3 times the amount risked per trade. A SELL is won if price falls by 2.25 × ATR before it rises by 1.5 × ATR.',
+            '<b>Historique</b> : chaque signal passé du même type, sur cette crypto et cette unité de temps, est rejoué sur les vraies bougies avec les mêmes règles, frais inclus. « +2,3R » signifie que l’ensemble des signaux a rapporté 2,3 fois le montant risqué par trade. Un signal VENDRE est gagnant si le prix baisse de 2,25 × ATR avant de monter de 1,5 × ATR.'
           )}</li>
         </ul>
         <details><summary class="linkbtn">${tr('Full rule book', 'Règlement complet')}</summary><ol>${RULEBOOK.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details>
@@ -73,6 +83,7 @@ export const signals = {
       <div id="vJournal" hidden></div>`;
     mountPaper({ bar: $('#sBar'), trades: $('#sTrades'), journal: $('#vJournal') });
     onAccount(renderHeld);
+    setInterval(() => !root.hidden && outdated() && run(), 60e3);
     $('#sGo').onclick = run;
     root.addEventListener('click', (e) => {
       const f = e.target.closest('[data-filter]');
@@ -105,13 +116,54 @@ export const signals = {
     if (view !== 'trade') return;
     const want = ['4h', '1d', '1w'].includes(p.tf) ? p.tf : null;
     if (want) root.querySelector(`input[name="sTf"][value="${want}"]`).checked = true;
-    if ((!scan || (want && scan.tf !== want)) && !busy) run();
+    if ((!scan || outdated() || (want && scan.tf !== want)) && !busy) run();
   },
 };
 
+function testResults() {
+  const cell = (x) => `<td class="${x > 0 ? 'up' : 'down'}">${fmtPct(x, 0)}</td>`,
+    withDrop = ([gain, drop]) => `<td><span class="${gain > 0 ? 'up' : 'down'}">${fmtPct(gain, 0)}</span> <span class="muted">(${fmtPct(-drop, 0)})</span></td>`,
+    table = (head, rows) => `<div class="tw"><table><thead><tr>${head.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`,
+    period = tr('Period', 'Période');
+  const majors = [
+    [tr('2012–2017 (BTC only)', '2012–2017 (BTC seul)'), [1669, 62], [135774, 85]],
+    ['2018–2022', [481, 24], [42, 88]],
+    ['2023–2024', [43, 21], [322, 34]],
+    ['2025–2026', [-7, 15], [-50, 69]],
+    [tr('2018–2026 in one go', '2018–2026 d’un trait'), [672, 31], [187, 88]],
+  ].map(([name, ...v]) => `<tr><td>${name}</td>${v.map(withDrop).join('')}</tr>`);
+  const others = [
+    ['2018–2022', 559, -8],
+    ['2023–2024', 41, -26],
+    ['2025–2026', 12, -81],
+  ].map(([name, ...v]) => `<tr><td>${name}</td>${v.map(cell).join('')}</tr>`);
+  return `<details><summary class="linkbtn">${tr('How did these rules do in tests?', 'Qu’ont donné ces règles dans les tests ?')}</summary>
+    <h3>${tr('BTC and ETH rule', 'Règle BTC et ETH')}</h3>
+    ${table([period, tr('The rule (largest drop)', 'La règle (plus forte baisse)'), tr('Just holding (largest drop)', 'Garder sans rien faire (plus forte baisse)')], majors)}
+    <ul>
+      <li>${tr('The nine periods come from published research. The choice of BTC and ETH only, and of selling at the daily close, was made after seeing 2018–2026. Only 2012–2017 is a check on new data, with prices from another exchange.', 'Les neuf durées viennent d’une étude publiée. Le choix de BTC et ETH seulement, et de la vente en clôture journalière, a été fait après avoir vu 2018–2026. Seule 2012–2017 est une vérification sur des données neuves, avec les prix d’une autre plateforme.')}</li>
+      <li>${tr('It avoids most of the big crashes. <b>It lost 7% in 2025–2026</b>, and it earns less than holding when the market rises strongly. The test account has stayed below its March 2024 peak since then.', 'Elle évite la plus grande partie des krachs. <b>Elle a perdu 7 % en 2025–2026</b>, et elle gagne moins que garder ses cryptos quand le marché monte fort. Le compte de test est resté sous son sommet de mars 2024 depuis.')}</li>
+      <li>${tr('Moved to random dates, the same signal did worse in 97% of cases over 2018–2026, but only in 68% over 2023–2026: <b>recent years do not prove a gain</b>.', 'Décalé à des dates au hasard, le même signal a fait moins bien dans 97 % des cas sur 2018–2026, mais seulement dans 68 % sur 2023–2026 : <b>les dernières années ne prouvent pas un gain</b>.')}</li>
+    </ul>
+    <h3>${tr('Other coins (experimental)', 'Autres cryptos (expérimental)')}</h3>
+    ${table([period, tr('These rules', 'Ces règles'), tr('Previous rules', 'Anciennes règles')], others)}
+    <ul>
+      <li>${tr('These rules were chosen among about 670 variants on 2018–2024, so the first two rows look better than reality. Only 2025–2026 is an independent test.', 'Ces règles ont été choisies parmi environ 670 variantes sur 2018–2024 : les deux premières lignes sont donc plus flatteuses que la réalité. Seule 2025–2026 est un test indépendant.')}</li>
+      <li>${tr('<b>A profit is not proven.</b> About 2 trades in 3 lose, 3 in 4 in 2025–2026. Without ZEC, 2025–2026 ends at −18%.', '<b>Le gain n’est pas prouvé.</b> Environ 2 trades sur 3 perdent, 3 sur 4 en 2025–2026. Sans ZEC, 2025–2026 finit à −18 %.')}</li>
+      <li>${tr('Simulated on the 50 most traded coins at each date, including those later removed from Binance.', 'Simulé sur les 50 cryptos les plus échangées à chaque date, y compris celles retirées depuis de Binance.')}</li>
+    </ul>
+    <p class="note">${tr('Both: 1d candles, 1% risk per trade, fees and slippage counted. Past results do not predict future ones.', 'Dans les deux cas : bougies 1j, 1 % de risque par trade, frais et glissement comptés. Les résultats passés ne prédisent pas les résultats futurs.')}</p></details>`;
+}
+
+const outdated = () => !!scan && candleStart(Date.now(), scan.tf) > candleStart(scan.started, scan.tf);
+
 function testTrade(sym) {
+  if (outdated()) {
+    toast(tr('A new candle has closed since this scan. Scanning again.', 'Une nouvelle bougie a clôturé depuis cette analyse. Nouvelle analyse en cours.'));
+    return run();
+  }
   const x = scan?.rows.find((r) => r.coin.base === sym);
-  if (x?.v?.dir > 0) openTicket({ sym, sl: x.lv.stop, tp: x.lv.t1, source: 'Buy / Sell signal' });
+  if (x?.v?.dir > 0) openTicket({ sym, sl: x.lv.stop, trail: x.lv.trail, source: 'Buy / Sell signal' });
   else openTicket({ sym });
 }
 
@@ -139,7 +191,8 @@ async function run() {
   if (busy) return;
   busy = true;
   const my = ++runId;
-  const tf = segValue(root, 'sTf'),
+  const started = Date.now(),
+    tf = segValue(root, 'sTf'),
     hi = HIGHER[tf],
     N = +$('#sN').value;
   $('#sGo').disabled = true;
@@ -153,14 +206,14 @@ async function run() {
     let done = 0;
     await pool(coins, 6, async (cn) => {
       try {
-        const [k, kh] = await Promise.all([getKlines(cn.base, tf, { limit: 500 }), hi ? getKlines(cn.base, hi, { limit: 300 }) : Promise.resolve(null)]);
-        const r = analyzeCandles(k, tf);
+        const [k, kh] = await Promise.all([getKlines(cn.base, tf, { limit: barsFor(cn.base, tf) }), hi ? getKlines(cn.base, hi, { limit: 300 }) : Promise.resolve(null)]);
+        const r = analyzeCandles(k, tf, cn.base);
         if (r.insufficient) {
           rows.push({ coin: cn, insufficient: true, n: r.n });
         } else {
           const h = kh ? analyzeCandles(kh, hi) : null;
           const v = verdict(r, h);
-          const rec = v.dir ? trackRecord(r, v.dir) : null;
+          const rec = v.dir ? trackRecord(r, h, v.dir) : null;
           rows.push({ coin: cn, r, h, v, lv: levels(r, v.dir), rec, live: k[k.length - 1] });
         }
       } catch (e) {
@@ -171,7 +224,7 @@ async function run() {
         prog.innerHTML = `<div class="loading">${tr(`Scanning ${done} of ${coins.length} coins…`, `Analyse de ${done} cryptos sur ${coins.length}…`)}</div><div class="progress" aria-hidden="true"><b style="width:${(done / coins.length) * 100}%"></b></div>`;
     });
     if (my !== runId) return;
-    scan = { tf, hi, rows, failed, ts: Date.now(), n: coins.length };
+    scan = { tf, hi, rows, failed, started, ts: Date.now(), n: coins.length };
     prog.innerHTML = '';
     render();
   } catch (e) {
@@ -185,16 +238,17 @@ async function run() {
 const strength = (x) => (x.v ? x.r.score / x.r.tot : 0);
 const pl = (n, en, fr) => tr(`${n} ${en}${n > 1 ? 's' : ''}`, `${n} ${fr}${n > 1 ? 's' : ''}`);
 
-function recText(rec, dir) {
+function recText(rec, dir, byVote = false) {
   const word = dir > 0 ? W_BUY : W_SELL;
   if (!rec || !rec.signals) return `<span class="muted">${tr(`No earlier ${word} signal in the loaded history.`, `Aucun signal ${word} antérieur dans l’historique chargé.`)}</span>`;
   const closed = rec.wins + rec.losses;
-  const net = `<b class="${rec.netR >= 0 ? 'up' : 'down'}">${rec.netR >= 0 ? '+' : '−'}${fmtNum(Math.abs(rec.netR), 1)}R</b>`;
+  const pct = (rec.growth - 1) * 100;
+  const net = byVote ? `<b class="${pct >= 0 ? 'up' : 'down'}">${fmtPct(pct, 0)}</b>` : `<b class="${rec.netR >= 0 ? 'up' : 'down'}">${rec.netR >= 0 ? '+' : '−'}${fmtNum(Math.abs(rec.netR), 1)}R</b>`;
   return (
     tr(
-      `${pl(rec.signals, `past ${word} signal`, '')} since ${fmtDate(rec.from)}: <b class="up">${rec.wins} hit target</b>, <b class="down">${rec.losses} hit stop</b>${rec.open ? `, ${rec.open} still open` : ''}. `,
-      `${rec.signals} signa${rec.signals > 1 ? 'ux' : 'l'} ${word} passé${rec.signals > 1 ? 's' : ''} depuis le ${fmtDate(rec.from)} : <b class="up">${rec.wins} à l’objectif</b>, <b class="down">${rec.losses} au stop</b>${rec.open ? `, ${rec.open} encore ouvert${rec.open > 1 ? 's' : ''}` : ''}. `
-    ) + (closed ? tr(`Net ${net} after fees.`, `Net ${net} après frais.`) : '')
+      `${pl(rec.signals, `past ${word} signal`, '')} since ${fmtDate(rec.from)}: <b class="up">${rec.wins} won</b>, <b class="down">${rec.losses} lost</b>${rec.open ? `, ${rec.open} still open` : ''}. `,
+      `${rec.signals} signa${rec.signals > 1 ? 'ux' : 'l'} ${word} passé${rec.signals > 1 ? 's' : ''} depuis le ${fmtDate(rec.from)} : <b class="up">${rec.wins} gagnant${rec.wins > 1 ? 's' : ''}</b>, <b class="down">${rec.losses} perdant${rec.losses > 1 ? 's' : ''}</b>${rec.open ? `, ${rec.open} encore ouvert${rec.open > 1 ? 's' : ''}` : ''}. `
+    ) + (closed ? byVote ? tr(`Net ${net} after fees, if the whole amount went into each trade.`, `Net ${net} après frais, si toute la somme était placée à chaque trade.`) : tr(`Net ${net} after fees.`, `Net ${net} après frais.`) : '')
   );
 }
 
@@ -209,21 +263,48 @@ function flags(x) {
   return f.join(' ');
 }
 
+const voteCount = ({ votes, n }) => tr(`${votes[n - 1].count} of ${VOTE_BARS.length} trends are running (${VOTES_NEEDED} needed).`, `${votes[n - 1].count} tendance${votes[n - 1].count > 1 ? 's' : ''} sur ${VOTE_BARS.length} en cours (il en faut ${VOTES_NEEDED}).`);
+
+function majorCard({ coin, r, h, v, lv, live }) {
+  const a = esc(coin.base),
+    buy = v.dir > 0,
+    vote = r.votes[r.n - 1];
+  const plan = buy
+    ? tr(
+        `<b>What the rule says: hold ${a}</b>. Sell at the next open if a daily candle closes at or below <b class="down">${usd(lv.stop)}</b> (${fmtPct((lv.stop / lv.entry - 1) * 100, 1)}). At most half of the account.`,
+        `<b>Ce que dit la règle : détenir ${a}</b>. Vendre à l’ouverture suivante si une bougie journalière clôture à <b class="down">${usd(lv.stop)}</b> ou en dessous (${fmtPct((lv.stop / lv.entry - 1) * 100, 1)}). Au plus la moitié du compte.`
+      )
+    : vote.on
+    ? esc(v.reasons[0])
+    : tr(`<b>What the rule says: stay in cash.</b> If you hold ${a}, it says sell.`, `<b>Ce que dit la règle : rester en argent.</b> Si vous détenez ${a}, elle dit de vendre.`);
+  return `<article class="sigcard ${buy ? 'buy' : ''}">
+    <div class="flex" style="gap:8px">${badge(v.dir)}<h3 style="margin:0"><a href="#/chart?coin=${a}&tf=1d" style="color:inherit">${a}</a></h3><span class="spacer"></span><span class="tnum"><b>${usd(live.c)}</b> ${chgHtml(coin.chg, 1)}</span></div>
+    <div class="meter" aria-hidden="true" style="margin:8px 0 4px">${VOTE_BARS.map((_, i) => `<b class="${i < vote.count ? 'on' : ''}"></b>`).join('')}</div>
+    <p class="note" style="margin:0 0 6px">${voteCount(r)}</p>
+    <p class="plan">${plan}</p>
+    <p class="note" style="margin:0 0 8px"><b>${tr(`Track record on ${a} (1d):`, `Historique sur ${a} (1j) :`)}</b> ${recText(trackRecord(r, h, 1), 1, true)}</p>
+    <div class="held" data-held="${a}" data-dir="${vote.on ? 1 : -1}" hidden></div>
+    <div class="flex">${buy ? `<button class="btn" type="button" data-trade="${a}">${tr('Test this trade', 'Tester ce trade')}</button>` : ''}<button class="btn ghost sm" type="button" data-go="analysis" data-p-coin="${a}" data-p-tf="1d">${tr('See why', 'Voir les raisons')}</button>${
+    buy ? `<button class="btn ghost sm" type="button" data-go="risk" data-p-coin="${a}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-trail="${lv.trail}">${tr('Risk calculator', 'Calculateur de risque')}</button>` : ''
+  }</div>
+  </article>`;
+}
+
 function card(x) {
   const { coin, r, v, lv, rec, live } = x;
   const a = esc(coin.base);
   const stopPct = v.dir > 0 ? ((lv.entry - lv.stop) / lv.entry) * 100 : 0;
-  const hiTxt = x.h && !x.h.insufficient ? (x.h.rawDir > 0 ? tr('up', 'haussière') : x.h.rawDir < 0 ? tr('down', 'baissière') : tr('mixed', 'mitigée')) : tr('n/a', 'n.d.');
+  const hiTxt = x.h && !x.h.insufficient ? (v.higherDir > 0 ? tr('up', 'haussière') : v.higherDir < 0 ? tr('down', 'baissière') : tr('mixed', 'mitigée')) : tr('n/a', 'n.d.');
   const plan =
     v.dir > 0
       ? `<p class="plan">${tr(
-          `<b>What the rules say: BUY ${a}</b> near ${usd(lv.entry)}, with a stop-loss at <b class="down">${usd(lv.stop)}</b> (${fmtPct(-stopPct, 1)}) and a target at <b class="up">${usd(lv.t1)}</b> (${fmtPct(stopPct * 1.5, 1)}).`,
-          `<b>Ce que disent les règles : ACHETER ${a}</b> vers ${usd(lv.entry)}, avec un stop-loss à <b class="down">${usd(lv.stop)}</b> (${fmtPct(-stopPct, 1)}) et un objectif à <b class="up">${usd(lv.t1)}</b> (${fmtPct(stopPct * 1.5, 1)}).`
+          `<b>What the rules say: BUY ${a}</b> near ${usd(lv.entry)}, with a stop-loss at <b class="down">${usd(lv.stop)}</b> (${fmtPct(-stopPct, 1)}). No fixed target: the stop follows the rise.`,
+          `<b>Ce que disent les règles : ACHETER ${a}</b> vers ${usd(lv.entry)}, avec un stop-loss à <b class="down">${usd(lv.stop)}</b> (${fmtPct(-stopPct, 1)}). Pas d’objectif fixe : le stop suit la hausse.`
         )}</p>${
           stopPct > 10
             ? `<p class="warn" style="font-size:13px;margin:0 0 6px">${tr(
-                `⚠ The stop is ${fmtNum(stopPct, 0)}% away because this coin swings a lot. To keep a 1% account risk, the position would be only about ${fmtNum(100 / stopPct, 0)}% of your account.`,
-                `⚠ Le stop est à ${fmtNum(stopPct, 0)} % car cette crypto varie beaucoup. Pour garder un risque de 1 % du compte, la position ne représenterait qu’environ ${fmtNum(100 / stopPct, 0)} % de votre compte.`
+                `⚠ The stop is ${fmtNum(stopPct, 0)}% away (2.5 × ATR). To keep a 1% account risk, the position would be only about ${fmtNum(100 / stopPct, 0)}% of your account.`,
+                `⚠ Le stop est à ${fmtNum(stopPct, 0)} % (2,5 × ATR). Pour garder un risque de 1 % du compte, la position ne représenterait qu’environ ${fmtNum(100 / stopPct, 0)} % de votre compte.`
               )}</p>`
             : ''
         }`
@@ -246,7 +327,7 @@ function card(x) {
       v.dir > 0 ? `<button class="btn" type="button" data-trade="${a}">${tr('Test this trade', 'Tester ce trade')}</button>` : ''
     }<button class="btn ghost sm" type="button" data-go="analysis" data-p-coin="${a}" data-p-tf="${r.tf}">${tr('See why', 'Voir les raisons')}</button>${
       v.dir > 0
-        ? `<button class="btn ghost sm" type="button" data-go="risk" data-p-coin="${a}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-tp="${lv.t1}">${tr('Risk calculator', 'Calculateur de risque')}</button>`
+        ? `<button class="btn ghost sm" type="button" data-go="risk" data-p-coin="${a}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-trail="${lv.trail}">${tr('Risk calculator', 'Calculateur de risque')}</button>`
         : ''
     }</div>
   </article>`;
@@ -255,13 +336,15 @@ function card(x) {
 function render() {
   const s = scan;
   const ok = s.rows.filter((x) => x.v);
-  const buys = ok.filter((x) => x.v.dir > 0).sort((a, b) => strength(b) - strength(a) || (b.rec?.netR ?? -99) - (a.rec?.netR ?? -99));
+  const majors = MAJORS.map((base) => ok.find((x) => x.coin.base === base && x.r.votes)).filter(Boolean);
+  const allBuys = ok.filter((x) => x.v.dir > 0),
+    buys = allBuys.filter((x) => !x.r.votes).sort((a, b) => b.coin.qv - a.coin.qv);
   const sells = ok.filter((x) => x.v.dir < 0).sort((a, b) => strength(a) - strength(b) || (b.rec?.netR ?? -99) - (a.rec?.netR ?? -99));
   const waits = ok.filter((x) => !x.v.dir);
-  const share = ok.length ? buys.length / ok.length : 0;
+  const share = ok.length ? allBuys.length / ok.length : 0;
   $('#sOut').innerHTML = `
     <div class="grid stats scan-stats" style="margin-bottom:14px">
-      <div class="stat"><span class="k">${tr('BUY signals', 'Signaux ACHETER')}</span><span class="v up">${buys.length}</span><span class="w">${tr(`of ${ok.length} coins scanned`, `sur ${ok.length} cryptos analysées`)}</span></div>
+      <div class="stat"><span class="k">${tr('BUY signals', 'Signaux ACHETER')}</span><span class="v up">${allBuys.length}</span><span class="w">${tr(`of ${ok.length} coins scanned`, `sur ${ok.length} cryptos analysées`)}</span></div>
       <div class="stat"><span class="k">${tr('SELL signals', 'Signaux VENDRE')}</span><span class="v down">${sells.length}</span><span class="w">${tr(`of ${ok.length}`, `sur ${ok.length}`)}</span></div>
       <div class="stat"><span class="k">${W_WAIT}</span><span class="v warn">${waits.length}</span><span class="w">${tr('no clear setup', 'pas de configuration claire')}</span></div>
       <div class="stat"><span class="k">${tr('Share of coins with a BUY signal', 'Part des cryptos avec un signal ACHETER')}</span><span class="v">${ok.length ? fmtPct(share * 100, 0, false) : '—'}</span><span class="w">${
@@ -277,7 +360,7 @@ function render() {
     ${srcLine(
       'binance',
       s.ts,
-      tr(`${s.tf} candles + ${s.hi || 'no'} trend filter · ${ok.length} coins scanned at ${fmtTime(s.ts)}`, `bougies ${tfShort(s.tf)} + filtre de tendance ${s.hi ? tfShort(s.hi) : 'aucun'} · ${ok.length} cryptos analysées à ${fmtTime(s.ts)}`)
+      tr(`${s.tf} candles + ${s.hi || 'EMA 20 / EMA 50'} trend filter · ${ok.length} coins scanned at ${fmtTime(s.ts)}`, `bougies ${tfShort(s.tf)} + filtre de tendance ${s.hi ? tfShort(s.hi) : 'EMA 20 / EMA 50'} · ${ok.length} cryptos analysées à ${fmtTime(s.ts)}`)
     )}
     ${
       s.failed.length
@@ -287,13 +370,16 @@ function render() {
           )}</p>`
         : ''
     }
-    <div class="card"><h2 class="up">${tr(`BUY signals (${buys.length})`, `Signaux ACHETER (${buys.length})`)}</h2>
+    ${majors.length ? `<div class="card hl"><h2>${tr('BTC and ETH: the best-supported rule', 'BTC et ETH : la règle la mieux établie')}</h2>
+      <div class="sigs">${majors.map(majorCard).join('')}</div></div>` : ''}
+    <div class="card"><h2 class="up">${majors.length ? tr(`Other BUY signals (${buys.length})`, `Autres signaux ACHETER (${buys.length})`) : tr(`BUY signals (${buys.length})`, `Signaux ACHETER (${buys.length})`)}</h2>
+      <p class="warn">⚠ ${testNote(s.tf)}</p>
       ${
         buys.length
           ? `<div class="sigs">${buys.map(card).join('')}</div>`
           : `<p>${tr(
-              `No coin passes all the BUY rules on the ${s.tf} timeframe right now. That is information too: the rules see no good entries, so they say wait.`,
-              `Aucune crypto ne passe toutes les règles ACHETER en ${tfShort(s.tf)} en ce moment. C’est aussi une information : les règles ne voient pas de bonne entrée, elles disent donc d’attendre.`
+              `No${majors.length ? ' other' : ''} coin passes all the BUY rules on the ${s.tf} timeframe right now. That is information too: the rules see no good entries, so they say wait.`,
+              `Aucune ${majors.length ? 'autre ' : ''}crypto ne passe toutes les règles ACHETER en ${tfShort(s.tf)} en ce moment. C’est aussi une information : les règles ne voient pas de bonne entrée, elles disent donc d’attendre.`
             )}</p>`
       }
     </div>
@@ -327,8 +413,10 @@ function renderTable() {
         .map((x) => {
           const why = x.v.dir
             ? x.v.dir > 0
-              ? tr('Trend, momentum and the bigger trend agree upward.', 'Tendance, momentum et tendance supérieure s’accordent à la hausse.')
-              : tr('Trend, momentum and the bigger trend agree downward.', 'Tendance, momentum et tendance supérieure s’accordent à la baisse.')
+              ? x.r.votes
+                ? voteCount(x.r)
+                : tr('Breakout above the last 20 candles, and the bigger trend is up.', 'Cassure au-dessus des 20 dernières bougies, et tendance de fond haussière.')
+              : tr('Most checks point down, and the bigger trend is not up.', 'La plupart des vérifications pointent vers le bas, et la tendance de fond n’est pas haussière.')
             : x.v.reasons[0] || '';
           return `<tr><td><a class="coin" href="#/analysis?coin=${esc(x.coin.base)}&tf=${scan.tf}" style="color:inherit;text-decoration:none"><i aria-hidden="true">${esc(x.coin.base.slice(0, 4))}</i>${esc(x.coin.base)}</a></td><td>${badge(x.v.dir)}</td><td><button class="btn ghost sm" type="button" data-trade="${esc(x.coin.base)}" aria-label="${tr(`Test a trade on ${esc(x.coin.base)}`, `Tester un trade sur ${esc(x.coin.base)}`)}">${tr('Test', 'Tester')}</button></td><td>${x.r.score}/${
             x.r.tot

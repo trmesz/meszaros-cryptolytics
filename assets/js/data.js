@@ -175,8 +175,8 @@ export async function getPrice(base) {
   return { price: +x.price, ts: Date.now() };
 }
 
-export async function getKlines(base, interval, { limit = 500, startTime, endTime } = {}) {
-  await assertCoins([base]);
+export async function getKlines(base, interval, { limit = 500, startTime, endTime, listedOnly = true } = {}) {
+  if (listedOnly) await assertCoins([base]);
   let u = `${BINANCE}/klines?symbol=${encodeURIComponent(base + 'USDT')}&interval=${interval}&limit=${limit}`;
   if (startTime != null) u += `&startTime=${Math.floor(startTime)}`;
   if (endTime != null) u += `&endTime=${Math.floor(endTime)}`;
@@ -189,7 +189,7 @@ export async function getKlinesRange(base, interval, startTime, endTime, maxReq 
   const all = [];
   let from = startTime;
   for (let i = 0; i < maxReq; i++) {
-    const k = await getKlines(base, interval, { limit: 1000, startTime: from, endTime });
+    const k = await getKlines(base, interval, { limit: 1000, startTime: from, endTime, listedOnly: false });
     if (!k.length) break;
     all.push(...k);
     if (k.length < 1000) break;
