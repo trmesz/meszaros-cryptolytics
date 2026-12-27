@@ -1,10 +1,13 @@
-import { $, $$, esc, store, fmtTime, ago } from './util.js';
+import { $, $$, esc, store, fmtTime, ago, reducedMotion } from './util.js';
 import { GLOSSARY } from './glossary.js';
 import { SOURCES, onStatus, getStatus, statusText, ensureRate, rateText } from './data.js';
 import { CURRENCIES, currency, chosenCode, hasFreshRate, isDollar, loadCurrency, setCurrency } from './currency.js';
 import { LANG, FR, tr, setLang, frType, tfShort } from './i18n.js';
 
 const RATE_WAIT = 3000;
+const PAGE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const PAGE_OUT = { duration: 180, easing: PAGE_EASING, fill: 'forwards' };
+const PAGE_IN = { duration: 220, easing: PAGE_EASING };
 
 export const isBeginner = () => store.get('beginner', true) !== false;
 
@@ -95,6 +98,7 @@ export function go(id, params = {}) {
   else location.hash = target;
 }
 
+const sections = (space) => space.map((s) => $('#page-' + s));
 const heading = (id) => $('#page-' + id).querySelector('h1, h2');
 const setTitle = (id) => (document.title = heading(id).textContent + ' · Meszaros');
 
@@ -138,13 +142,18 @@ function showSpace(id, params) {
   const { space } = pages.get(id);
   const main = space[0];
   const changed = current !== main;
-  if (current && changed)
-    for (const s of pages.get(current).space) {
-      pages.get(s).mod.hide?.();
-      $('#page-' + s).hidden = true;
-    }
+  const animated = changed && !firstRoute && !reducedMotion();
+  if (current && changed) {
+    const left = pages.get(current).space;
+    for (const s of left) pages.get(s).mod.hide?.();
+    if (animated) fadeOut(sections(left));
+    for (const sec of sections(left)) sec.hidden = true;
+  }
   current = main;
-  for (const s of space) $('#page-' + s).hidden = false;
+  for (const sec of sections(space)) {
+    if (changed) settle(sec);
+    sec.hidden = false;
+  }
   $('.side').classList.toggle('ready', !firstRoute);
   $$('.side a').forEach((a) => (a.dataset.page === main ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   setTitle(main);
@@ -153,6 +162,30 @@ function showSpace(id, params) {
   firstRoute = false;
   for (const s of space) start(s, params);
   if (id !== main) landOn($('#page-' + id));
+  if (animated) fadeIn(sections(space), id === main);
+}
+
+function fadeOut(secs) {
+  const boxes = secs.map((sec) => sec.getBoundingClientRect());
+  secs.forEach((sec, i) => {
+    const { top, left, width } = boxes[i];
+    Object.assign(sec.style, { top: top + 'px', left: left + 'px', width: width + 'px' });
+    sec.classList.add('leaving');
+    sec.inert = true;
+    sec.animate({ opacity: 0 }, PAGE_OUT).onfinish = () => settle(sec);
+  });
+}
+
+function fadeIn(secs, rising) {
+  const from = rising ? { opacity: 0, transform: 'translateY(8px)' } : { opacity: 0 };
+  for (const sec of secs) sec.animate([from, {}], PAGE_IN);
+}
+
+function settle(sec) {
+  sec.getAnimations().forEach((a) => a.cancel());
+  sec.classList.remove('leaving');
+  sec.inert = false;
+  Object.assign(sec.style, { top: '', left: '', width: '' });
 }
 
 function landOn(sec) {
