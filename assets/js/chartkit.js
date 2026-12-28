@@ -10,15 +10,15 @@ export const COLORS = {
   down: 'rgb(233, 89, 89)',
   upSoft: 'rgba(55, 233, 144, 0.34)',
   downSoft: 'rgba(233, 89, 89, 0.34)',
-  ema20: 'rgb(89, 144, 233)',
+  ema20: 'rgb(152, 135, 238)',
   ema50: 'rgb(233, 89, 34)',
   ema200: 'rgb(0, 144, 144)',
   bb: 'rgb(144, 144, 144)',
   text: 'rgb(144, 144, 144)',
   strong: 'rgb(233, 233, 233)',
-  grid: 'rgb(13, 21, 34)',
-  border: 'rgb(34, 55, 89)',
-  bg: 'rgb(8, 13, 21)',
+  grid: 'rgb(22, 18, 35)',
+  border: 'rgb(58, 50, 89)',
+  bg: 'rgb(15, 13, 25)',
 };
 
 const pad = (n) => String(n).padStart(2, '0');

@@ -352,7 +352,7 @@ function drawPath(path, alt, invested, markers) {
   chart = makeChart($('#wChart'), { timeScale: { timeVisible: true } });
   const money = { type: 'custom', formatter: (v) => fmtShown(v, v < 100 ? 2 : 0), minMove: 0.01 };
   const shown = (points) => points.map((p) => ({ time: p.time, value: toShown(p.value) }));
-  const s = chart.addSeries(LWC.AreaSeries, { lineColor: COLORS.ema20, topColor: 'rgba(89, 144, 233, 0.34)', bottomColor: 'rgba(89, 144, 233, 0.02)', lineWidth: 2, priceFormat: money, priceLineVisible: false });
+  const s = chart.addSeries(LWC.AreaSeries, { lineColor: COLORS.ema20, topColor: 'rgba(152, 135, 238, 0.34)', bottomColor: 'rgba(152, 135, 238, 0.02)', lineWidth: 2, priceFormat: money, priceLineVisible: false });
   s.setData(shown(path));
   if (alt) {
     const a = chart.addSeries(LWC.LineSeries, { color: COLORS.ema50, lineWidth: 2, lineStyle: LWC.LineStyle.Dashed, priceFormat: money, priceLineVisible: false });

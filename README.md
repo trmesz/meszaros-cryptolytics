@@ -72,7 +72,7 @@ those features off for this hostname so the CSP is not violated.
 
 ```
 index.html                 app shell, navigation, CSP
-assets/css/app.css         styles (mobile-first, black, one blue gradient)
+assets/css/app.css         styles (mobile-first, black, one purple gradient)
 assets/js/app.js           entry point: which sections make up each space
 assets/js/coins.js         coin logos drawn in SVG, letters for the other coins
 assets/js/bars.js          tooltip and arrow keys shared by the bar charts
@@ -99,7 +99,7 @@ tests/engine.test.mjs      BUY rules, trend vote, stops and track-record replay 
 tests/fibonacci.test.mjs   every size and colour comes from the Fibonacci sequence
 backup/index-original.html the previous single-file version
 backup/2026-12-27-before-new-rules/  the files as they were before the rules below
-backup/2026-12-28-before-fibonacci/  the files as they were before the blue design
+backup/2026-12-28-before-fibonacci/  the files as they were before the Fibonacci design
 ```
 
 To update Lightweight Charts: `npm i lightweight-charts` in any temp folder and copy
@@ -115,7 +115,7 @@ Run the tests with `node --test tests/account.test.mjs tests/engine.test.mjs tes
 - **Not covered**: live figures, calendar units, candle timeframes, lessons, coin logos, and the trading rules with
   their test results. Changing a rule such as RSI 14 or EMA 50 would make the results below false.
 - **One gap everywhere** (`--gap`), one corner radius for cards (`--radius`).
-- **Blue gradient** only on the card that matters most in a space (`.card.hl`).
+- **Purple gradient** only on the card that matters most in a space (`.card.hl`).
 
 ## The BUY rules and how they were tested
 

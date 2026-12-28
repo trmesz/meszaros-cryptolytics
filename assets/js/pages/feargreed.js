@@ -159,7 +159,7 @@ export function gaugeSvg(v) {
   return `<svg class="gauge" viewBox="${-HALF_WIDTH} ${-HALF_WIDTH} ${HALF_WIDTH * 2} ${HALF_WIDTH + 89}" role="img" aria-label="${esc(tr(`Fear and Greed gauge at ${v} out of 100: ${zone.name}`, `Jauge Fear & Greed à ${v} sur 100 : ${zone.name}`))}">
     ${arcs}${ticks}
     <path d="M-5 0 L0 ${-RADIUS} L5 0 Z" fill="rgb(233, 233, 233)" transform="rotate(${(v / 100 - 0.5) * 180})"/>
-    <circle r="13" fill="rgb(233, 233, 233)"/><circle r="5" fill="rgb(8, 13, 21)"/>
+    <circle r="13" fill="rgb(233, 233, 233)"/><circle r="5" fill="rgb(15, 13, 25)"/>
     <text y="${BAND + 34}" text-anchor="middle" font-size="55" font-weight="610" fill="rgb(233, 233, 233)">${v}</text>
   </svg>`;
 }
@@ -260,7 +260,7 @@ function historySvg(rows, width) {
   const y = (v) => bottom - (v / 100) * (bottom - top);
   const text = (x, at, anchor, content) => `<text x="${x.toFixed(1)}" y="${at.toFixed(1)}" fill="rgb(144, 144, 144)" font-size="13" text-anchor="${anchor}">${content}</text>`;
   const grid = [0, 50, 100]
-    .map((v) => `<line x1="${left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" stroke="rgb(34, 55, 89)" ${v === 50 ? 'stroke-dasharray="3 5"' : ''}/>${text(left - 8, y(v) + 5, 'end', v)}`)
+    .map((v) => `<line x1="${left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" stroke="rgb(58, 50, 89)" ${v === 50 ? 'stroke-dasharray="3 5"' : ''}/>${text(left - 8, y(v) + 5, 'end', v)}`)
     .join('');
   const bars = rows
     .map((r, i) => `<rect class="bar" x="${(left + (i + 0.21) * step).toFixed(1)}" y="${y(r.value).toFixed(1)}" width="${(step * 0.55).toFixed(1)}" height="${(bottom - y(r.value)).toFixed(1)}" rx="2" fill="${fngZone(r.value).color}"/>`)

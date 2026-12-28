@@ -295,7 +295,7 @@ function ladder(d) {
         ? `<div class="lv" style="top:${y(d.tp)}%;border-color:var(--g)"><b class="up">${tr('Target', 'Objectif')}</b> ${fmtPrice(d.tp)} <span class="muted">(${fmtPct(d.r.tpPct, 2)}, +${fmtUsd(d.r.gain)})</span></div>`
         : ''
     }
-    <div class="lv" style="top:${y(d.en)}%;border-color:var(--sky)"><b>${tr('Entry', 'Entrée')}</b> ${fmtPrice(d.en)}</div>
+    <div class="lv" style="top:${y(d.en)}%;border-color:var(--lilac)"><b>${tr('Entry', 'Entrée')}</b> ${fmtPrice(d.en)}</div>
     <div class="lv" style="top:${y(d.sl)}%;border-color:var(--r)"><b class="down">${tr('Stop', 'Stop')}</b> ${fmtPrice(d.sl)} <span class="muted">(${fmtPct(-d.r.stopPct, 2)}, −${fmtUsd(d.r.riskAmt)})</span></div>
   </div>
   <p class="note">${tr('Red area: the loss you accept.', 'Zone rouge : la perte que vous acceptez.')} ${
