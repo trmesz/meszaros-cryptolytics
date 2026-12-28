@@ -7,7 +7,7 @@ export const skeleton = (shapes, label = '') =>
 const ARRIVAL = { duration: 233, easing: 'cubic-bezier(0.34, 0, 0.21, 1)' };
 const elements = (nodes) => [...nodes].filter((node) => node.nodeType === Node.ELEMENT_NODE);
 const waits = (el) => el.matches('.skeleton') || !!el.querySelector('.skeleton');
-const alreadyShown = (el) => el.matches('h2, .k');
+const alreadyShown = (el) => el.matches('h2, .k, .cl > li');
 const contents = (el) => (el.matches('.card, .stat, .grid') ? [...el.children].flatMap(contents) : [el]);
 
 function handOff(records) {

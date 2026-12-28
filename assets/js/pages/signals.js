@@ -8,6 +8,7 @@ import { mountPaper, renderPaper, showTrade, heldHtml } from './paper.js';
 import { coinIcon } from '../coins.js';
 import { sample } from '../currency.js';
 import { tr, tfShort, LOCALE } from '../i18n.js';
+import { skeleton } from '../skeleton.js';
 
 const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
 const THIN = 10e6;
@@ -17,6 +18,8 @@ const DAILY_CLOSE = new Date(new Date().setUTCHours(0, 0, 0, 0)).toLocaleTimeStr
 const W_BUY = tr('BUY', 'ACHETER'),
   W_SELL = tr('SELL', 'VENDRE'),
   W_WAIT = tr('WAIT', 'ATTENDRE');
+
+const WAITING = `<div class="grid stats">${`<div class="stat">${skeleton('line tall short')}</div>`.repeat(4)}</div><div class="card">${skeleton('tall line line short block')}</div>`;
 
 let root, scan = null, busy = false, filter = 'all', q = '', runId = 0;
 
@@ -199,6 +202,7 @@ async function run() {
   $('#sGo').disabled = true;
   const prog = $('#sProg');
   prog.innerHTML = `<div class="loading">${tr('Getting the list of coins…', 'Récupération de la liste des cryptos…')}</div>`;
+  if (!scan) $('#sOut').innerHTML = WAITING;
   try {
     const u = await getUniverse();
     const coins = u.list.filter((x) => !x.stable && !WRAPPED.has(x.base)).slice(0, N);
@@ -230,6 +234,7 @@ async function run() {
     render();
   } catch (e) {
     prog.innerHTML = errorBox(e.message, 'sRetry');
+    if (!scan) $('#sOut').innerHTML = '';
   } finally {
     busy = false;
     $('#sGo').disabled = false;

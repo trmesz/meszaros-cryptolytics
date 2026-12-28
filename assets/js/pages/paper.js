@@ -10,6 +10,7 @@ import { openTicket } from '../ticket.js';
 import { TRAIL_BARS, VOTE } from '../engine.js';
 import { currency, isDollar, roundShown, shownPrice, toShown, toUsd } from '../currency.js';
 import { tr, tfShort } from '../i18n.js';
+import { skeleton } from '../skeleton.js';
 
 let mounted = false, eqChart = null;
 
@@ -119,7 +120,7 @@ function renderOpen() {
       (err ? `<p class="warn" role="alert">${tr(`⚠ Latest price check failed: ${esc(err)} Stops are not being checked until prices are back.`, `⚠ La dernière vérification des prix a échoué : ${esc(err)} Les stops ne sont pas vérifiés tant que les prix ne reviennent pas.`)}</p>` : '')
     : err
     ? errorBox(err)
-    : `<div class="loading">${tr('Fetching prices…', 'Récupération des prix…')}</div>`);
+    : skeleton('line', tr('Fetching prices…', 'Récupération des prix…')));
 }
 
 const cardOf = (id) => [...$('#pOpen').children].find((el) => el.dataset.pos === id);

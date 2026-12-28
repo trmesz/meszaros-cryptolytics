@@ -7,6 +7,7 @@ import { openTicket } from '../ticket.js';
 import { VOTE, VOTE_MAX_SHARE } from '../engine.js';
 import { currency, roundShown, shownAmount, shownPrice, toUsd } from '../currency.js';
 import { tr } from '../i18n.js';
+import { skeleton } from '../skeleton.js';
 
 let root, trail = '';
 const F = ['rBal', 'rPct', 'rEn', 'rSl', 'rTp', 'rFee'];
@@ -118,7 +119,7 @@ async function live() {
     $('#rCoin').focus();
     return;
   }
-  $('#rLiveSrc').innerHTML = `<div class="loading">${tr('Fetching live price…', 'Récupération du prix en direct…')}</div>`;
+  $('#rLiveSrc').innerHTML = skeleton('line', tr('Fetching live price…', 'Récupération du prix en direct…'));
   try {
     const p = await getPrice(c);
     $('#rEn').value = shownPrice(p.price);

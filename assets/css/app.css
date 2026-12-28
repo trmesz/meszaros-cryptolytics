@@ -252,6 +252,9 @@ main { max-width: 1597px; margin: 0 auto; padding: 34px var(--gap); outline: non
 .hero .skeleton { gap: 13px; }
 #btcSvg .graph { height: 288px; }
 #btcSrc { min-height: 21px; }
+#pTickSrc .skeleton, #rLiveSrc .skeleton { padding: 13px 0 3px; }
+.ctx .skeleton { gap: 13px; padding: 3px 0; }
+#tQuote .skeleton { padding: 21px 0 3px; gap: 21px; }
 td .skeleton { height: 21px; align-content: center; }
 @media (width >= 610px) { .tiles .tall { margin: 8px 0 5px; } }
 @media (width >= 987px) { .hero .tall { height: 55px; } }

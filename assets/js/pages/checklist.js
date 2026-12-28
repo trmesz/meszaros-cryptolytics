@@ -4,6 +4,7 @@ import { term } from '../ui.js';
 import { ema } from '../indicators.js';
 import { fngZone, fngLabel } from './feargreed.js';
 import { tr } from '../i18n.js';
+import { skeleton } from '../skeleton.js';
 
 export const ITEMS = [
   { id: 'calm', t: tr('I am calm, rested and not trying to win back a loss.', 'Je suis calme, reposé et je ne cherche pas à me refaire d’une perte.'), why: tr('Angry, tired or “revenge” trades are the most common source of big losses.', 'Les trades faits en colère, fatigué ou par « revanche » sont la source la plus fréquente de grosses pertes.'), k: 'revenge' },
@@ -159,22 +160,22 @@ function renderCtx() {
     if (ctx.fng) {
       const r = ctx.fng.rows[0],
         z = fngZone(r.value);
-      f.innerHTML = `${tr('Today:', 'Aujourd’hui :')} <b style="color:${z.color}">${r.value} · ${esc(fngLabel(r.label))}</b>. ${esc(z.short)}${srcLine('fng', ctx.fng.fetched)}`;
+      f.innerHTML = `<span>${tr('Today:', 'Aujourd’hui :')} <b style="color:${z.color}">${r.value} · ${esc(fngLabel(r.label))}</b>. ${esc(z.short)}${srcLine('fng', ctx.fng.fetched)}</span>`;
     } else if (ctx.fngErr) f.innerHTML = `<span class="warn">${tr('Live value unavailable:', 'Valeur en direct indisponible :')} ${esc(ctx.fngErr)}</span>`;
-    else f.innerHTML = `<span class="muted">${tr('Loading today’s value…', 'Chargement de la valeur du jour…')}</span>`;
+    else f.innerHTML = skeleton('line short line', tr('Loading today’s value…', 'Chargement de la valeur du jour…'));
   }
   if (b) {
     if (ctx.btc) {
       const x = ctx.btc;
       const above = x.e200 != null ? x.price > x.e200 : null;
-      b.innerHTML = `${tr(`Bitcoin: <b>${usd(x.price)}</b> ${chgHtml(x.chg)} since yesterday’s close.`, `Bitcoin : <b>${usd(x.price)}</b> ${chgHtml(x.chg)} depuis la clôture d’hier.`)}${
+      b.innerHTML = `<span>${tr(`Bitcoin: <b>${usd(x.price)}</b> ${chgHtml(x.chg)} since yesterday’s close.`, `Bitcoin : <b>${usd(x.price)}</b> ${chgHtml(x.chg)} depuis la clôture d’hier.`)}${
         above == null
           ? ''
           : above
           ? tr(' It is <span class="up">above</span> its 200-day average (long-term up-trend).', ' Il est <span class="up">au-dessus</span> de sa moyenne sur 200 jours (tendance haussière à long terme).')
           : tr(' It is <span class="down">below</span> its 200-day average (long-term down-trend): be extra careful.', ' Il est <span class="down">sous</span> sa moyenne sur 200 jours (tendance baissière à long terme) : soyez encore plus prudent.')
-      }${srcLine('binance', x.ts, tr('daily candles', 'bougies journalières'))}`;
+      }${srcLine('binance', x.ts, tr('daily candles', 'bougies journalières'))}</span>`;
     } else if (ctx.btcErr) b.innerHTML = `<span class="warn">${tr('Live value unavailable:', 'Valeur en direct indisponible :')} ${esc(ctx.btcErr)}</span>`;
-    else b.innerHTML = `<span class="muted">${tr('Loading Bitcoin…', 'Chargement du Bitcoin…')}</span>`;
+    else b.innerHTML = skeleton('line short line', tr('Loading Bitcoin…', 'Chargement du Bitcoin…'));
   }
 }

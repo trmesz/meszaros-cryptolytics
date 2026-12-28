@@ -7,6 +7,7 @@ import { account, equity, buy, orderProblems, amountForRisk, pnlAt, qtyFor, open
 import { TRAIL_BARS, VOTE, VOTE_MAX_SHARE } from './engine.js';
 import { currency, shownAmount, shownPrice, toUsd } from './currency.js';
 import { tr, tfShort } from './i18n.js';
+import { skeleton } from './skeleton.js';
 
 const EXITS = { 3: [3, 8], 5: [5, 13], 8: [8, 21] };
 const SHARES = [13, 34, 55, 100];
@@ -144,7 +145,7 @@ async function loadQuote(quiet = false) {
     el = $('#tQuote');
   if (!quiet) {
     T.price = null;
-    el.innerHTML = sym ? `<div class="loading">${tr('Fetching live price…', 'Récupération du prix en direct…')}</div>` : '';
+    el.innerHTML = sym ? skeleton('tall line', tr('Fetching live price…', 'Récupération du prix en direct…')) : '';
     sync();
   }
   if (!sym) return;
