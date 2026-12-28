@@ -10,6 +10,7 @@ import { analyzeCandles, verdict, levels, testNote, barsFor, TRAIL_BARS, VOTE_BA
 import { LWC, makeChart, COLORS, candleData, lineData, priceLineData, priceFormatFor, toSec } from '../chartkit.js';
 import { toShown } from '../currency.js';
 import { tr, tfShort } from '../i18n.js';
+import { skeleton } from '../skeleton.js';
 
 const STALE = 5 * 60e3;
 let root, coin, tf, chart = null, last = null, verdictNow = null, chartOpen = false, reqId = 0;
@@ -108,7 +109,7 @@ async function run() {
   last = verdictNow = null;
   $('#cVerdict').innerHTML = '';
   const out = $('#aOut');
-  out.innerHTML = `<div class="card"><div class="loading">${tr('Fetching candles for 5 timeframes and calculating…', 'Récupération des bougies sur 5 unités de temps et calcul…')}</div></div>`;
+  out.innerHTML = `<div class="card"><div class="loading">${tr('Fetching candles for 5 timeframes and calculating…', 'Récupération des bougies sur 5 unités de temps et calcul…')}</div>${skeleton('tall line line short block')}</div>`;
   try {
     const sets = await Promise.all(TF_LIST.map((t) => getKlines(coin, t, { limit: barsFor(coin, t) })));
     if (my !== reqId) return;

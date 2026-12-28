@@ -5,6 +5,7 @@ import { explain, explainText, term } from '../ui.js';
 import { focus, onFocus } from '../focus.js';
 import { LWC, makeChart, COLORS, toSec } from '../chartkit.js';
 import { tr, tfShort } from '../i18n.js';
+import { skeleton } from '../skeleton.js';
 
 const FEE = 0.001;
 let root, chart = null;
@@ -120,7 +121,7 @@ async function run() {
   if (!isNum(start) || !isNum(end) || end <= start) return (out.innerHTML = warnCard(tr('The end date must be after the start date.', 'La date de fin doit être après la date de début.')));
   if (Date.now() - start < 2 * 36e5) return (out.innerHTML = warnCard(tr('Pick a start date in the past.', 'Choisissez une date de début dans le passé.')));
   const iv = pickInterval(end - start);
-  out.innerHTML = `<div class="card"><div class="loading">${tr('Downloading real price history…', 'Téléchargement de l’historique réel des prix…')}</div></div>`;
+  out.innerHTML = `<div class="card"><div class="loading">${tr('Downloading real price history…', 'Téléchargement de l’historique réel des prix…')}</div>${skeleton('tall line short graph')}</div>`;
   $('#wGo').disabled = true;
   try {
     const k = await getKlinesRange(coin, iv, start, end, 8);

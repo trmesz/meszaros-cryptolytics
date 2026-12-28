@@ -7,6 +7,7 @@ import { openOn, onAccount } from '../account.js';
 import { ema, sma, bollinger } from '../indicators.js';
 import { tr, LOCALE, tfShort } from '../i18n.js';
 import { coinIcon } from '../coins.js';
+import { skeleton } from '../skeleton.js';
 import { LWC, makeChart, COLORS, candleData, volumeData, priceLineData, candleStory, priceFormatFor, toSec } from '../chartkit.js';
 
 const QUICK = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'LINK'];
@@ -16,6 +17,7 @@ const OLDER_CANDLES = 987;
 const ZOOM_IN = 34 / 55;
 const ZOOM_OUT = 55 / 34;
 const BIG_STEP = 8;
+const LOADING = skeleton('tall short line line short', tr('Loading candles…', 'Chargement des bougies…'));
 const prefs = Object.assign({ vol: true, ema20: true, ema50: true, ema200: false, bb: false }, store.get('chartPrefs', {}));
 
 let root, chart, cs, vs, L = {}, k = [], ind = {}, coin, tf, fetched = 0, err = '';
@@ -44,7 +46,7 @@ export const chartPage = {
           ${tog('bb', tr('Bollinger', 'Bollinger'), COLORS.bb, 'dot')}
         </div>
         <div id="cMsg"></div>
-        <div class="candle-info" id="cInfo" aria-hidden="false"><div class="loading">${tr('Loading candles…', 'Chargement des bougies…')}</div></div>
+        <div class="candle-info" id="cInfo" aria-hidden="false">${LOADING}</div>
         <div class="chartbox" id="cBox" tabindex="0" role="application" aria-roledescription="${tr('interactive candlestick chart', 'graphique en bougies interactif')}" aria-label="${tr('Candlestick chart. Use left and right arrow keys to move between candles, Home and End to jump, plus and minus to zoom.', 'Graphique en bougies. Flèches gauche et droite pour passer d’une bougie à l’autre, Début et Fin pour sauter, plus et moins pour zoomer.')}" aria-describedby="cKeys"></div>
         <p class="sr-only" id="cKeys">${tr('Arrow keys move the selected candle, its description is read out.', 'Les flèches déplacent la bougie sélectionnée et sa description est lue.')}</p>
         <div class="sr-only" aria-live="polite" id="cLive"></div>
@@ -249,7 +251,7 @@ async function load() {
   kbIdx = -1;
   noOlder = false;
   $('#cMsg').innerHTML = '';
-  $('#cInfo').innerHTML = `<div class="loading">${tr('Loading candles…', 'Chargement des bougies…')}</div>`;
+  $('#cInfo').innerHTML = LOADING;
   try {
     const data = await getKlines(coin, tf, { limit: FIRST_CANDLES });
     if (my !== reqId) return;

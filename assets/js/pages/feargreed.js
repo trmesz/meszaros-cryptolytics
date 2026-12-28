@@ -1,5 +1,6 @@
 import { $, esc, fmtNum, fmtDate } from '../util.js';
 import { bindBars, onWidth } from '../bars.js';
+import { skeleton } from '../skeleton.js';
 import { getFearGreed, srcLine, errorBox } from '../data.js';
 import { explainText, term } from '../ui.js';
 import { tr, LOCALE } from '../i18n.js';
@@ -68,13 +69,15 @@ export function fngZone(v) {
   return { ...z, ...ADVICE[z.id] };
 }
 
+const LOADING = skeleton('block tall line line short graph', tr('Loading the Fear & Greed Index…', 'Chargement de l’indice Fear & Greed…'));
+
 let root, data = null, err = '', timer;
 
 export const feargreed = {
   init(sec) {
     root = sec;
     $('.body', root).innerHTML = `
-      <div class="card"><div id="fgMain"><div class="loading">${tr('Loading the Fear & Greed Index…', 'Chargement de l’indice Fear & Greed…')}</div></div></div>
+      <div class="card"><div id="fgMain">${LOADING}</div></div>
       <div class="grid two">
         <div class="card"><h2>${tr('What does it measure?', 'Que mesure-t-il ?')}</h2>
           <p>${tr(
@@ -169,7 +172,7 @@ const s = (n, en, fr) => tr(`${n} ${en}${n > 1 ? 's' : ''}`, `${n} ${fr}${n > 1 
 function render() {
   const el = $('#fgMain');
   if (!data) {
-    el.innerHTML = err ? `<h2>${tr('Fear & Greed Index', 'Indice Fear & Greed')}</h2>${errorBox(err, 'retryFg')}` : `<div class="loading">${tr('Loading…', 'Chargement…')}</div>`;
+    el.innerHTML = err ? `<h2>${tr('Fear & Greed Index', 'Indice Fear & Greed')}</h2>${errorBox(err, 'retryFg')}` : LOADING;
     return;
   }
   const rows = data.rows;

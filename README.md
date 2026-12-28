@@ -76,6 +76,7 @@ assets/css/app.css         styles (mobile-first, black, one purple gradient)
 assets/js/app.js           entry point: which sections make up each space
 assets/js/coins.js         coin logos drawn in SVG, letters for the other coins
 assets/js/bars.js          tooltip and arrow keys shared by the bar charts
+assets/js/skeleton.js      placeholder shapes while data loads, then a fade to the real content
 assets/js/ui.js            router (spaces, side panels), beginner mode, glossary dialog
 assets/js/focus.js         the coin and timeframe shared by the whole site
 assets/js/data.js          all network calls + per-source status

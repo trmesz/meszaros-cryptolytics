@@ -7,6 +7,7 @@ import { focus, onFocus } from '../focus.js';
 import { openTicket } from '../ticket.js';
 import { coinIcon } from '../coins.js';
 import { bindBars, onWidth } from '../bars.js';
+import { skeleton } from '../skeleton.js';
 import { fngZone, fngLabel } from './feargreed.js';
 import { autoTick } from './checklist.js';
 import { LESSONS } from './academy.js';
@@ -15,8 +16,10 @@ const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
 const LISTED = 21;
 const SHOWN = 8;
 const DAYS = 89;
+const TILES = 4;
 const REFRESH = 34e3;
 const RISKY_MOVE = 13;
+const LOADING = tr('Loading live market data…', 'Chargement des données de marché…');
 const CENTS = FR ? /,\d+/ : /\.\d+/;
 
 let root, timer, topBases = [], tick = {}, tickTs = 0, sortKey = 'qv', sortDir = -1, filter = '', expanded = false;
@@ -34,13 +37,13 @@ export const home = {
       <div class="grid duo">
         <section class="card hl hero" aria-label="Bitcoin">
           <div class="hero" id="btcHead"></div>
-          <div class="bars" id="btcBars"><div id="btcSvg"></div><div class="tip" id="btcTip" hidden></div></div>
+          <div class="bars" id="btcBars"><div id="btcSvg">${skeleton('graph')}</div><div class="tip" id="btcTip" hidden></div></div>
           <p class="sr-only" id="btcRead" aria-live="polite"></p>
           <div id="btcSrc"></div>
         </section>
         <section class="card hl hero" id="market" aria-label="${tr('Whole crypto market', 'Marché crypto total')}"></section>
       </div>
-      <div class="grid tiles" id="tiles"></div>
+      <div class="grid tiles" id="tiles">${'<div class="stat"></div>'.repeat(TILES)}</div>
       <div class="card b-only" id="summary" aria-live="polite"></div>
       <div class="card">
         <div class="flex"><h2>${tr('Most traded coins', 'Cryptos les plus échangées')}</h2><span class="spacer"></span>
@@ -51,7 +54,7 @@ export const home = {
           <th scope="col"><button type="button" data-sort="price">${tr('Price', 'Prix')} (${isDollar() ? 'USDT' : currency.code})</button></th>
           <th scope="col"><button type="button" data-sort="chg">24h</button></th>
           <th scope="col">${tr('24h low → high', 'Bas → haut 24h')}</th>
-          <th scope="col"><button type="button" data-sort="qv">${tr('24h volume', 'Volume 24h')}</button></th></tr></thead><tbody id="topBody"><tr><td colspan="5"><span class="loading">${tr('Loading…', 'Chargement…')}</span></td></tr></tbody></table></div>
+          <th scope="col"><button type="button" data-sort="qv">${tr('24h volume', 'Volume 24h')}</button></th></tr></thead><tbody id="topBody">${Array.from({ length: SHOWN }, (_, i) => `<tr><td colspan="5">${skeleton('line', i ? '' : LOADING)}</td></tr>`).join('')}</tbody></table></div>
         <div class="flex"><button class="btn alt sm" type="button" id="topMore" aria-controls="topBody"></button><button class="btn alt sm" type="button" data-go="signals">${tr('BUY / SELL signals →', 'Signaux ACHETER / VENDRE →')}</button></div>
         <div id="topSrc"></div>
         ${explainText(
@@ -182,20 +185,20 @@ async function loadDays() {
     daysErr = '';
   } catch (e) {
     daysErr = e.message;
+    if (!days.length) $('#btcSvg').innerHTML = '';
   }
   const box = $('#btcBars');
   if (!box.matches(':hover, :focus-within')) drawDays(box.clientWidth);
   renderBtc();
 }
 
-const loading = `<div class="loading">${tr('Loading live market data…', 'Chargement des données de marché…')}</div>`;
 const headline = (text) => `<p class="big">${text.replace(CENTS, '<span class="cents">$&</span>')}</p>`;
 const since = (chg, digits) => `<div><span class="pill">${chgHtml(chg, digits)} ${tr('in 24 hours', 'sur 24 heures')}</span></div>`;
 const failed = (err) => `<p class="warn" role="alert">${tr(`⚠ Latest refresh failed: ${esc(err)}`, `⚠ La dernière actualisation a échoué : ${esc(err)}`)}</p>`;
 
 function renderBtc() {
   const btc = tick.BTC;
-  $('#btcHead').innerHTML = `<h2>${coinIcon('BTC')} Bitcoin</h2>${btc ? headline(usd(btc.price)) + since(btc.chg) : tickErr ? errorBox(tickErr) : loading}`;
+  $('#btcHead').innerHTML = `<h2>${coinIcon('BTC')} Bitcoin</h2>${btc ? headline(usd(btc.price)) + since(btc.chg) : tickErr ? errorBox(tickErr) : skeleton('tall round', LOADING)}`;
   $('#btcSrc').innerHTML =
     (tickTs ? srcLine('binance', tickTs, daysTs ? tr(`lowest to highest price of each day, ${DAYS} days`, `du plus bas au plus haut de chaque jour, ${DAYS} jours`) : '') : '') +
     (btc && tickErr ? failed(tickErr) : '') +
@@ -244,7 +247,7 @@ function renderMarket() {
   const el = $('#market'),
     title = `<h2>${term('mcap', tr('Whole market', 'Marché total'))}</h2>`;
   if (!global) {
-    el.innerHTML = title + (globalErr ? errorBox(globalErr, 'retryGlobal') : loading);
+    el.innerHTML = title + (globalErr ? errorBox(globalErr, 'retryGlobal') : skeleton('tall round line block', LOADING));
     return;
   }
   const { mcap, vol, mcapChg, btcDom, ethDom } = global;
@@ -289,11 +292,13 @@ function renderSummary() {
       ? `<ul>${parts.map((x) => `<li>${x}</li>`).join('')}</ul><p class="note">${tr('Built from the live figures on this page. It describes what happened, not what happens next.', 'Rédigé à partir des chiffres en direct de cette page. Cela décrit ce qui s’est passé, pas la suite.')}</p>`
       : tickErr || globalErr
       ? `<p class="warn">${tr('The live sources did not respond.', 'Les sources en direct n’ont pas répondu.')}</p>`
-      : loading
+      : skeleton('line line short', LOADING)
   }`;
 }
 
-const tile = (k, v, w, extra = '') => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="w">${w}</span>${extra}</div>`;
+const name = (k) => `<span class="k">${k}</span>`;
+const tile = (k, v, w, extra = '') => `${name(k)}<span class="v">${v}</span><span class="w">${w}</span>${extra}`;
+const waitingTile = (k) => name(k) + skeleton('tall line line short', LOADING);
 
 function moverTile(title, t, text) {
   return tile(title, chgHtml(t.chg, 1), `<a class="coin" href="#/chart?coin=${t.base}">${coinIcon(t.base)}${esc(t.base)}</a> ${text}`);
@@ -301,7 +306,7 @@ function moverTile(title, t, text) {
 
 function moodTile() {
   const title = term('fng', tr('Crowd mood', 'Humeur des investisseurs'));
-  if (!fng) return `<div class="stat"><span class="k">${title}</span>${fngErr ? errorBox(fngErr, 'retryFng') : loading}</div>`;
+  if (!fng) return fngErr ? name(title) + errorBox(fngErr, 'retryFng') : waitingTile(title);
   const [now, before] = fng.rows;
   return tile(
     title,
@@ -311,33 +316,42 @@ function moodTile() {
   );
 }
 
-function renderTiles() {
+function moverTiles() {
+  const rising = tr('Rising today', 'En hausse aujourd’hui'),
+    gain = tr('Biggest gain', 'Plus forte hausse'),
+    drop = tr('Biggest drop', 'Plus forte baisse');
   const rows = topBases.map((b) => tick[b]).filter(Boolean);
-  if (!rows.length) {
-    $('#tiles').innerHTML = tickErr ? moodTile() : `<div class="stat">${loading}</div>${moodTile()}`;
-    return;
-  }
+  if (!rows.length) return [rising, gain, drop].map((title) => (tickErr ? '' : waitingTile(title)));
   const ups = rows.filter((r) => r.chg > 0).length,
     ranked = [...rows].sort((a, b) => b.chg - a.chg),
     [best] = ranked,
     worst = ranked[ranked.length - 1];
-  $('#tiles').innerHTML =
+  return [
     tile(
-      tr('Rising today', 'En hausse aujourd’hui'),
+      rising,
       `${ups} <small class="muted">/ ${rows.length}</small>`,
       ups >= rows.length * (1 - 0.21)
         ? tr('Most of the market is rising together.', 'La majorité du marché monte en même temps.')
         : ups <= rows.length * 0.21
         ? tr('Most of the market is falling together.', 'La majorité du marché baisse en même temps.')
         : tr('The market is mixed.', 'Le marché est partagé.')
-    ) +
-    moodTile() +
+    ),
     moverTile(
-      tr('Biggest gain', 'Plus forte hausse'),
+      gain,
       best,
       best.chg > RISKY_MOVE ? `<span class="warn">${tr('Chasing a move this large is risky.', 'Courir après une hausse aussi forte est risqué.')}</span>` : ''
-    ) +
-    moverTile(tr('Biggest drop', 'Plus forte baisse'), worst, '');
+    ),
+    moverTile(drop, worst, ''),
+  ];
+}
+
+function renderTiles() {
+  const [rising, gain, drop] = moverTiles();
+  [rising, moodTile(), gain, drop].forEach((html, i) => {
+    const slot = $('#tiles').children[i];
+    slot.innerHTML = html;
+    slot.hidden = !html;
+  });
 }
 
 function rangeBar(t) {
