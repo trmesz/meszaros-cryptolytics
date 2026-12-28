@@ -38,7 +38,7 @@ export const risk = {
           </div>
           <div class="row">
             ${coinField('rCoin', tr('Coin (optional)', 'Crypto (facultatif)'), '', tr('To fetch the live price.', 'Pour récupérer le prix en direct.'))}
-            <div class="end"><button class="btn alt" type="button" id="rLive" style="width:100%">${tr('Use live price as entry', 'Utiliser le prix actuel comme entrée')}</button></div>
+            <div class="end"><button class="btn alt" type="button" id="rLive">${tr('Use live price as entry', 'Utiliser le prix actuel comme entrée')}</button></div>
           </div>
           <div id="rLiveSrc"></div>
           <div class="row">
@@ -54,8 +54,8 @@ export const risk = {
       <div id="rOut" aria-live="polite"></div>
       <div class="card"><h2>${tr('The one rule that matters most', 'La règle qui compte le plus')}</h2>
         <p>${tr(
-          'Professional traders are wrong often. They survive because each loss is <b>small and planned</b>. If you risk 1% per trade, ten losses in a row cost you about 10%. If you risk 10% per trade, the same streak costs about 65% of your account, and you would then need +186% just to get back to where you started.',
-          'Les traders professionnels se trompent souvent. Ils survivent parce que chaque perte est <b>petite et prévue</b>. Si vous risquez 1 % par trade, dix pertes d’affilée vous coûtent environ 10 %. Si vous risquez 10 % par trade, la même série coûte environ 65 % de votre compte, et il vous faudrait ensuite +186 % juste pour revenir au point de départ.'
+          'Professional traders are wrong often. They survive because each loss is <b>small and planned</b>. If you risk 1% per trade, eight losses in a row cost you about 8%. If you risk 5% per trade, the same streak costs about 34% of your account, and you would then need +51% just to get back to where you started.',
+          'Les traders professionnels se trompent souvent. Ils survivent parce que chaque perte est <b>petite et prévue</b>. Si vous risquez 1 % par trade, huit pertes d’affilée vous coûtent environ 8 %. Si vous risquez 5 % par trade, la même série coûte environ 34 % de votre compte, et il vous faudrait ensuite +51 % juste pour revenir au point de départ.'
         )}</p>
         ${explain('riskpct')}
         ${explain('drawdown')}
@@ -77,9 +77,9 @@ export const risk = {
       $('#rCoin').value = '';
       $('#rBal').value = 1000;
       $('#rPct').value = 1;
-      $('#rEn').value = 100;
-      $('#rSl').value = 95;
-      $('#rTp').value = 112;
+      $('#rEn').value = 110;
+      $('#rSl').value = 105;
+      $('#rTp').value = 121;
       calc();
     };
     $('#rClr').onclick = () => {
@@ -191,7 +191,7 @@ function calc() {
   if (r.rr == null && !trail) W.push(tr('No take-profit set. Decide in advance where you will take the gain: “I’ll see” usually turns into holding too long.', 'Pas de take-profit. Décidez à l’avance où vous prendrez le gain : « on verra » finit souvent en position gardée trop longtemps.'));
 
   const card = (k, v, w, exp) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span>${w ? `<span class="w">${w}</span>` : ''}${exp}</div>`;
-  const streak = [3, 5, 10].map((n) => ({ n, left: bal * (1 - pct / 100) ** n }));
+  const streak = [3, 5, 8].map((n) => ({ n, left: bal * (1 - pct / 100) ** n }));
   const most = trail === VOTE ? bal * VOTE_MAX_SHARE : bal,
     affordable = Math.min(r.cost, most);
   if (trail === VOTE && r.cost > most) W.push(tr(`The BTC and ETH rule puts at most ${VOTE_MAX_SHARE * 100}% of the account in one coin. The test trade will use ${fmtUsd(most)}.`, `La règle BTC et ETH met au plus ${VOTE_MAX_SHARE * 100} % du compte dans une crypto. Le test trade utilisera ${fmtUsd(most)}.`));
@@ -199,7 +199,7 @@ function calc() {
   out.innerHTML = `
     ${
       W.length
-        ? `<div class="card" role="alert">${W.map((w) => `<p class="warn" style="margin:4px 0">⚠ ${esc(w)}</p>`).join('')}</div>`
+        ? `<div class="card" role="alert">${W.map((w) => `<p class="warn">⚠ ${esc(w)}</p>`).join('')}</div>`
         : `<div class="info goodbox">${tr('✓ This plan respects the basic risk rules.', '✓ Ce plan respecte les règles de risque de base.')}</div>`
     }
     <div class="grid stats">
@@ -269,7 +269,7 @@ function calc() {
       <div class="tw"><table><thead><tr><th>${tr('Losses in a row', 'Pertes d’affilée')}</th><th>${tr('Account left', 'Compte restant')}</th><th>${tr('Drop', 'Baisse')}</th></tr></thead><tbody>${streak
         .map((s) => `<tr><td>${s.n}</td><td>${fmtUsd(s.left)}</td><td class="down">${fmtPct(-((bal - s.left) / bal) * 100, 1)}</td></tr>`)
         .join('')}</tbody></table></div>
-      <div class="flex" style="margin-top:12px"><button class="btn" type="button" id="rToPaper" data-amt="${affordable}">${tr('Test this plan with virtual money', 'Tester ce plan avec de l’argent fictif')}</button></div>
+      <div class="flex"><button class="btn" type="button" id="rToPaper" data-amt="${affordable}">${tr('Test this plan with virtual money', 'Tester ce plan avec de l’argent fictif')}</button></div>
     </div>`;
   ladder({ en, sl, tp: r.rr != null ? tp : null, r });
 }
@@ -292,11 +292,11 @@ function ladder(d) {
     <div class="zone" style="top:${y(d.en)}%;height:${y(d.sl) - y(d.en)}%;background:var(--r)"></div>
     ${
       d.tp
-        ? `<div class="lv" style="top:${y(d.tp)}%;border-color:var(--g);padding-left:54px"><b class="up">${tr('Target', 'Objectif')}</b> ${fmtPrice(d.tp)} <span class="muted">(${fmtPct(d.r.tpPct, 2)}, +${fmtUsd(d.r.gain)})</span></div>`
+        ? `<div class="lv" style="top:${y(d.tp)}%;border-color:var(--g)"><b class="up">${tr('Target', 'Objectif')}</b> ${fmtPrice(d.tp)} <span class="muted">(${fmtPct(d.r.tpPct, 2)}, +${fmtUsd(d.r.gain)})</span></div>`
         : ''
     }
-    <div class="lv" style="top:${y(d.en)}%;border-color:var(--v2);padding-left:54px"><b>${tr('Entry', 'Entrée')}</b> ${fmtPrice(d.en)}</div>
-    <div class="lv" style="top:${y(d.sl)}%;border-color:var(--r);padding-left:54px"><b class="down">${tr('Stop', 'Stop')}</b> ${fmtPrice(d.sl)} <span class="muted">(${fmtPct(-d.r.stopPct, 2)}, −${fmtUsd(d.r.riskAmt)})</span></div>
+    <div class="lv" style="top:${y(d.en)}%;border-color:var(--sky)"><b>${tr('Entry', 'Entrée')}</b> ${fmtPrice(d.en)}</div>
+    <div class="lv" style="top:${y(d.sl)}%;border-color:var(--r)"><b class="down">${tr('Stop', 'Stop')}</b> ${fmtPrice(d.sl)} <span class="muted">(${fmtPct(-d.r.stopPct, 2)}, −${fmtUsd(d.r.riskAmt)})</span></div>
   </div>
   <p class="note">${tr('Red area: the loss you accept.', 'Zone rouge : la perte que vous acceptez.')} ${
     d.tp ? tr('Green area: where you would be in profit.', 'Zone verte : là où vous seriez en gain.') + ' ' + tr(`The green area is ${fmtNum(d.r.rr, 1)}× as tall as the red (after fees).`, `La zone verte est ${fmtNum(d.r.rr, 1)}× plus haute que la rouge (après frais).`) : trail ? tr('No fixed target: the exit price follows the rise.', 'Pas d’objectif fixe : le prix de sortie suit la hausse.') : ''

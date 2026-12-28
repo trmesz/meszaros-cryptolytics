@@ -50,7 +50,7 @@ const L_EN = [
   {
     id: 'ema',
     title: 'Moving averages: the trend in one line',
-    mins: 4,
+    mins: 5,
     body: `<p>An ${term('ema', 'EMA')} (exponential moving average) is the average closing price of the last N candles, with recent candles counting more. It smooths out the noise.</p>
       <ul><li><b>EMA 20</b>: short-term trend. <b>EMA 50</b>: medium-term. <b>EMA 200</b>: long-term.</li>
       <li>Price <b>above</b> a rising EMA suggests an up-trend; <b>below</b> a falling EMA suggests a down-trend.</li>
@@ -65,7 +65,7 @@ const L_EN = [
   {
     id: 'momentum',
     title: 'Momentum: RSI and MACD',
-    mins: 4,
+    mins: 5,
     body: `<p><b>${term('rsi', 'RSI')}</b> scores recent gains vs losses from 0 to 100. Above 70 is called <i>overbought</i> (rose a lot, fast), below 30 <i>oversold</i>. Around 50 is neutral.</p>
       <p><b>${term('macd', 'MACD')}</b> measures the gap between a fast and a slow moving average. Its histogram above zero means upward momentum; below zero, downward momentum.</p>
       <div class="key"><b>The big trap:</b> “overbought” does <i>not</i> mean “sell now”, and “oversold” does not mean “buy now”. In strong trends RSI can stay above 70 for weeks. Use momentum to avoid <i>chasing</i>, and look for several signals that agree (${term('confluence', 'confluence')}).</div>`,
@@ -77,7 +77,7 @@ const L_EN = [
   {
     id: 'volatility',
     title: 'Volatility: Bollinger Bands and ATR',
-    mins: 4,
+    mins: 5,
     body: `<p>${term('volatility', 'Volatility')} is how wildly the price swings. Two tools measure it:</p>
       <ul><li><b>${term('bollinger', 'Bollinger Bands')}</b> draw a channel around the 20-candle average. Wide bands = wild market; narrow bands (a “squeeze”) = calm, often before a big move.</li>
       <li><b>${term('atr', 'ATR')}</b> is the average size of one candle. If ATR is 3%, a typical candle moves about 3%.</li></ul>
@@ -103,7 +103,7 @@ const L_EN = [
   {
     id: 'rr',
     title: 'Risk/reward: why you can be wrong often',
-    mins: 4,
+    mins: 5,
     body: `<p>${term('rr', 'Risk/reward')} compares what you could gain with what you could lose. Risk ${sample(10)} to make ${sample(20)} is 1:2.</p>
       <p>This gives you a ${term('breakeven', 'break-even win rate')}: the share of trades you must win not to lose money.</p>
       <div class="tw"><table><thead><tr><th>Risk : reward</th><th>Must win at least (before fees)</th></tr></thead><tbody><tr><td>1 : 0.5</td><td>67%</td></tr><tr><td>1 : 1</td><td>50%</td></tr><tr><td>1 : 2</td><td>33%</td></tr><tr><td>1 : 3</td><td>25%</td></tr></tbody></table></div>
@@ -116,7 +116,7 @@ const L_EN = [
   {
     id: 'mood',
     title: 'Market mood: Fear & Greed, dominance, volume',
-    mins: 4,
+    mins: 5,
     body: `<p>Some numbers describe the whole market rather than one coin:</p>
       <ul><li><b>${term('fng', 'Fear & Greed Index')}</b>: the crowd’s emotions from 0 to 100.</li>
       <li><b>${term('btcdom', 'Bitcoin dominance')}</b>: Bitcoin’s share of all crypto value. Rising dominance often means money is moving to the “safer” coin.</li>
@@ -141,7 +141,7 @@ const L_EN = [
   {
     id: 'mind',
     title: 'Your brain is the biggest risk',
-    mins: 4,
+    mins: 5,
     body: `<p>Most beginner losses do not come from bad indicators. They come from emotions:</p>
       <ul><li><b>${term('fomo', 'FOMO')}</b>: buying because it is already flying.</li><li><b>${term('revenge', 'Revenge trading')}</b>: jumping into a new trade to win back a loss.</li><li><b>Moving the stop</b> further away “just this once”.</li><li><b>Overconfidence</b> after a few wins.</li></ul>
       <div class="key"><b>Defence:</b> the <a href="#/checklist">daily checklist</a> before every trade, a fixed risk % per trade, and an honest <a href="#/signals?view=journal">journal</a> where you record how you felt.</div>`,
@@ -191,8 +191,8 @@ function renderList() {
   const n = L.filter((l) => pr.done[l.id]).length;
   const next = L.find((l) => !pr.done[l.id]);
   $('.body', root).innerHTML = `
-    <div class="card hl"><div class="flex"><h2 style="margin:0">${tr('Your progress', 'Votre progression')}</h2><span class="spacer"></span><b>${n} / ${L.length} ${tr('lessons', 'leçons')}</b></div>
-      <div class="progress" style="margin:10px 0" aria-hidden="true"><b style="width:${(n / L.length) * 100}%"></b></div>
+    <div class="card hl"><div class="flex"><h2>${tr('Your progress', 'Votre progression')}</h2><span class="spacer"></span><b>${n} / ${L.length} ${tr('lessons', 'leçons')}</b></div>
+      <div class="progress" aria-hidden="true"><b style="width:${(n / L.length) * 100}%"></b></div>
       ${
         next
           ? `<button class="btn" data-lesson="${next.id}">${n ? tr('Continue', 'Continuer') : tr('Start', 'Commencer')}${tr(':', ' :')} ${esc(next.title)}</button>`
@@ -213,19 +213,19 @@ function renderLesson(l) {
   $('.body', root).innerHTML = `
     <div class="card lesson-body">
       <button type="button" class="linkbtn" id="acBack">${tr('← All lessons', '← Toutes les leçons')}</button>
-      <p class="sub" style="margin:6px 0 0">${tr(`Lesson ${i + 1} of ${L.length}`, `Leçon ${i + 1} sur ${L.length}`)} · ${l.mins} min</p>
+      <p class="sub">${tr(`Lesson ${i + 1} of ${L.length}`, `Leçon ${i + 1} sur ${L.length}`)} · ${l.mins} min</p>
       <h2 id="acTitle" tabindex="-1">${esc(l.title)}</h2>
       ${l.body}
     </div>
     ${l.lab ? `<div class="card"><h2>${tr('Try it: build your own candle', 'À vous : construisez votre bougie')}</h2><div id="acLab"></div></div>` : ''}
     <div class="card quiz"><h2>${tr('Quick quiz', 'Petit quiz')}</h2><form id="acQuiz" novalidate>${l.quiz
       .map(
-        (q, qi) => `<fieldset><legend style="color:var(--t);font-size:15px;font-weight:600">${qi + 1}. ${esc(q.q)}</legend>${q.a
+        (q, qi) => `<fieldset><legend>${qi + 1}. ${esc(q.q)}</legend>${q.a
           .map((a, ai) => `<label class="opt"><input type="radio" name="q${qi}" value="${ai}"><span>${esc(a)}</span></label>`)
           .join('')}<p class="fb" id="fb${qi}" aria-live="polite"></p></fieldset>`
       )
       .join('')}<div class="flex"><button class="btn" type="submit">${tr('Check my answers', 'Vérifier mes réponses')}</button><span id="acRes" role="status" class="note"></span></div></form></div>
-    <div class="flex" style="margin-bottom:14px">${i > 0 ? `<button class="btn alt" data-lesson="${L[i - 1].id}">← ${esc(L[i - 1].title)}</button>` : ''}<span class="spacer"></span>${
+    <div class="flex">${i > 0 ? `<button class="btn alt" data-lesson="${L[i - 1].id}">← ${esc(L[i - 1].title)}</button>` : ''}<span class="spacer"></span>${
     next
       ? `<button class="btn alt" data-lesson="${next.id}">${tr('Next:', 'Suivante :')} ${esc(next.title)} →</button>`
       : `<button class="btn alt" data-go="signals">${tr('Go practise →', 'Passer à la pratique →')}</button>`

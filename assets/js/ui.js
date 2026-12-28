@@ -5,9 +5,9 @@ import { CURRENCIES, currency, chosenCode, hasFreshRate, isDollar, loadCurrency,
 import { LANG, FR, tr, setLang, frType, tfShort } from './i18n.js';
 
 const RATE_WAIT = 3000;
-const PAGE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
-const PAGE_OUT = { duration: 180, easing: PAGE_EASING, fill: 'forwards' };
-const PAGE_IN = { duration: 220, easing: PAGE_EASING };
+const PAGE_EASING = 'cubic-bezier(0.34, 0, 0.21, 1)';
+const PAGE_OUT = { duration: 144, easing: PAGE_EASING, fill: 'forwards' };
+const PAGE_IN = { duration: 233, easing: PAGE_EASING };
 
 export const isBeginner = () => store.get('beginner', true) !== false;
 
@@ -59,7 +59,7 @@ export function toast(msg) {
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastT);
-  toastT = setTimeout(() => (t.hidden = true), 3500);
+  toastT = setTimeout(() => (t.hidden = true), 3400);
 }
 
 const pages = new Map();
@@ -198,7 +198,7 @@ function landOn(sec) {
     events.forEach((ev) => removeEventListener(ev, stop));
     stopLanding = null;
   };
-  const timer = setTimeout(stop, 4000);
+  const timer = setTimeout(stop, 5000);
   events.forEach((ev) => addEventListener(ev, stop, { passive: true }));
   stopLanding = stop;
   jump();
@@ -220,7 +220,7 @@ function renderSources(st) {
   $('#srcList').innerHTML = keys
     .map((k) => {
       const s = st[k];
-      return `<li><div class="flex" style="gap:6px"><span class="dot ${s.ok == null ? 'wait' : s.ok ? 'ok' : 'bad'}" aria-hidden="true"></span><b>${esc(SOURCES[k].name)}</b><span class="muted">${esc(
+      return `<li><div class="flex"><span class="dot ${s.ok == null ? 'wait' : s.ok ? 'ok' : 'bad'}" aria-hidden="true"></span><b>${esc(SOURCES[k].name)}</b><span class="muted">${esc(
         statusText(k)
       )}</span></div><div class="muted">${esc(SOURCES[k].long)}</div>${s.ts ? `<div class="muted">${tr('Last successful update:', 'Dernière mise à jour réussie :')} ${fmtTime(s.ts)}</div>` : ''}${
         s.ok === false ? `<div class="down">${esc(s.err)}</div>` : ''
@@ -246,7 +246,7 @@ export function initChrome() {
   $('#modeBtn').addEventListener('click', () => setBeginner(!isBeginner()));
 
   onStatus(renderSources);
-  setInterval(() => renderSources(getStatus()), 15000);
+  setInterval(() => renderSources(getStatus()), 13000);
   document.addEventListener('click', (e) => {
     const d = $('#sources');
     if (d.open && !d.contains(e.target)) d.open = false;
@@ -337,7 +337,7 @@ export function tfSeg(name, selected = '1h', list = ['15m', '1h', '4h', '1d', '1
   const names = FR
     ? { '15m': '15 minutes', '1h': '1 heure', '4h': '4 heures', '1d': '1 jour', '1w': '1 semaine' }
     : { '15m': '15 min', '1h': '1 hour', '4h': '4 hours', '1d': '1 day', '1w': '1 week' };
-  return `<fieldset class="tfset" style="border:0;padding:0;margin:0"><legend class="lbl" style="padding:0">${esc(legend)}</legend><div class="seg" role="radiogroup">${list
+  return `<fieldset class="tfset"><legend class="lbl">${esc(legend)}</legend><div class="seg" role="radiogroup">${list
     .map(
       (t) =>
         `<label title="${names[t]}"><input type="radio" name="${name}" value="${t}" aria-label="${names[t]}"${t === selected ? ' checked' : ''}><span aria-hidden="true">${tfShort(t)}</span></label>`

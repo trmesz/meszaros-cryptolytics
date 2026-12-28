@@ -5,9 +5,9 @@ Everything runs in the browser and talks directly to three public APIs:
 
 | Source | Used for | Refresh |
 |---|---|---|
-| Binance public market data (`data-api.binance.vision`) | prices, 24h tickers, candles | 10 s (chart), 30 s (overview, paper stops) |
-| CoinGecko (`api.coingecko.com/api/v3/global`) | total market cap, volume, BTC dominance, exchange rates | 3 min (free tier is rate-limited) |
-| alternative.me (`api.alternative.me/fng`) | Fear & Greed Index, last 30 days | 10 min (index updates daily) |
+| Binance public market data (`data-api.binance.vision`) | prices, 24h tickers, candles | 8 s (chart), 34 s (overview, paper stops) |
+| CoinGecko (`api.coingecko.com/api/v3/global`) | total market cap, volume, BTC dominance, exchange rates | about 5 min (free tier is rate-limited) |
+| alternative.me (`api.alternative.me/fng`) | Fear & Greed Index, last 34 days | 13 min (index updates daily) |
 
 Every live figure shows its source and fetch time. If a source fails, a clear error with a retry
 button is shown instead of the number. Nothing is ever simulated or filled in.
@@ -72,8 +72,10 @@ those features off for this hostname so the CSP is not violated.
 
 ```
 index.html                 app shell, navigation, CSP
-assets/css/app.css         styles (mobile-first, black & purple)
+assets/css/app.css         styles (mobile-first, black, one blue gradient)
 assets/js/app.js           entry point: which sections make up each space
+assets/js/coins.js         coin logos drawn in SVG, letters for the other coins
+assets/js/bars.js          tooltip and arrow keys shared by the bar charts
 assets/js/ui.js            router (spaces, side panels), beginner mode, glossary dialog
 assets/js/focus.js         the coin and timeframe shared by the whole site
 assets/js/data.js          all network calls + per-source status
@@ -83,7 +85,7 @@ assets/js/indicators.js    EMA, RSI, MACD, Bollinger, ATR
 assets/js/engine.js        rules-based BUY / SELL / WAIT (rule book shown in the UI) + track-record replay
 assets/js/account.js       practice account: orders, fees, stops, targets, storage (no DOM)
 assets/js/ticket.js        order ticket for a test trade
-assets/js/pages/signals.js Trade space: signals scanner (top 30/50/100 coins, explicit labels)
+assets/js/pages/signals.js Trade space: signals scanner (top 34/55/89 coins, explicit labels)
 assets/js/pages/paper.js   Trade space: account bar, open trades, journal
 assets/js/chartkit.js      Lightweight Charts wrapper + plain-English candle text
 assets/js/candlelab.js     interactive "how to read a candle"
@@ -94,14 +96,26 @@ vendor/fonts/syne/         Syne variable font (OFL-1.1, weight 400–800), self-
 serve.mjs                  optional local server
 tests/account.test.mjs     practice account tests: orders, following exits, replay after an absence
 tests/engine.test.mjs      BUY rules, trend vote, stops and track-record replay tests
+tests/fibonacci.test.mjs   every size and colour comes from the Fibonacci sequence
 backup/index-original.html the previous single-file version
 backup/2026-12-27-before-new-rules/  the files as they were before the rules below
+backup/2026-12-28-before-fibonacci/  the files as they were before the blue design
 ```
 
 To update Lightweight Charts: `npm i lightweight-charts` in any temp folder and copy
 `dist/lightweight-charts.standalone.production.mjs` over the vendored file.
 
-Run the tests with `node --test tests/account.test.mjs tests/engine.test.mjs`.
+Run the tests with `node --test tests/account.test.mjs tests/engine.test.mjs tests/fibonacci.test.mjs`.
+
+## Design rules
+
+- **Fibonacci numbers only**: sizes, spacing, colours, durations and breakpoints are numbers of the sequence
+  (1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597) or are written with its digits (0, 1, 2, 3, 5, 8).
+  So are the choices of the interface: 34 days of mood, 89 days of Bitcoin, presets such as −5 / +13 %.
+- **Not covered**: live figures, calendar units, candle timeframes, lessons, coin logos, and the trading rules with
+  their test results. Changing a rule such as RSI 14 or EMA 50 would make the results below false.
+- **One gap everywhere** (`--gap`), one corner radius for cards (`--radius`).
+- **Blue gradient** only on the card that matters most in a space (`.card.hl`).
 
 ## The BUY rules and how they were tested
 
@@ -173,7 +187,7 @@ Limits:
 
 Trades opened before these rules keep their fixed stop and target. When the site was closed, asleep or offline, the candles
 missed are replayed before the live price is used, so a stop hit in the meantime is not forgotten. If a replay fails, it is
-tried again every 30 seconds.
+tried again every 34 seconds.
 
 ## Data stored in the browser
 

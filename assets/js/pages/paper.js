@@ -1,8 +1,9 @@
-import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, fmtDateTime, ago, cls, clamp, isNum, downloadFile, chgHtml, usd, todayKey, h } from '../util.js';
+import { $, esc, fmtPrice, fmtUsd, fmtNum, fmtPct, fmtDate, fmtDateTime, ago, cls, clamp, isNum, downloadFile, chgHtml, usd, todayKey, h } from '../util.js';
 import { srcLine, errorBox } from '../data.js';
 import { explain, term, toast } from '../ui.js';
 import { checklistStatus, onChecklist } from './checklist.js';
-import { LWC, makeChart } from '../chartkit.js';
+import { LWC, makeChart, COLORS } from '../chartkit.js';
+import { coinIcon } from '../coins.js';
 import { FEE, account, equity, openPnl, openOn, pnlAt, priceOf, priceStatus, onAccount, sell, setLevels, resetAccount, restoreAccount, lbl } from '../account.js';
 import { focus } from '../focus.js';
 import { openTicket } from '../ticket.js';
@@ -30,7 +31,7 @@ export function mountPaper({ bar, trades, journal }) {
         <li>${tr(`Pretend money, real Binance prices, ${fmtNum(FEE * 100, 1)}% fee per buy and per sell, like a real exchange. Saved only in this browser.`, `Argent fictif, vrais prix Binance, ${fmtNum(FEE * 100, 1)} % de frais à chaque achat et vente, comme sur une vraie plateforme. Enregistré uniquement dans ce navigateur.`)}</li>${isDollar() ? '' : `
         <li>${tr(`The account is kept in US dollars. The ${currency.code} amounts follow the exchange rate, so they can move even without a trade.`, `Le compte est tenu en dollars américains. Les montants en ${currency.code} suivent le taux de change : ils peuvent bouger même sans trade.`)}</li>`}
         <li>${tr('Buying and selling use a <b>fresh price</b> fetched at the moment you confirm.', 'L’achat et la vente utilisent un <b>prix frais</b> récupéré au moment où vous confirmez.')}</li>
-        <li>${tr('Stops and targets are checked every 30 seconds while this site is open in any section. When you come back later, the real candles since the last check are replayed to see whether a stop or target was hit while you were away.', 'Stops et objectifs sont vérifiés toutes les 30 secondes tant que le site est ouvert, quelle que soit la section. Quand vous revenez plus tard, les vraies bougies depuis la dernière vérification sont rejouées pour voir si un stop ou un objectif a été touché en votre absence.')}</li>
+        <li>${tr('Stops and targets are checked every 34 seconds while this site is open in any section. When you come back later, the real candles since the last check are replayed to see whether a stop or target was hit while you were away.', 'Stops et objectifs sont vérifiés toutes les 34 secondes tant que le site est ouvert, quelle que soit la section. Quand vous revenez plus tard, les vraies bougies depuis la dernière vérification sont rejouées pour voir si un stop ou un objectif a été touché en votre absence.')}</li>
         <li>${tr(`With “the stop follows the rise”, the stop moves up to the lowest price of the last ${TRAIL_BARS} candles each time a candle closes. It never moves down.`, `Avec « le stop suit la hausse », le stop remonte au plus bas des ${TRAIL_BARS} dernières bougies à chaque clôture. Il ne redescend jamais.`)}</li>
         <li>${tr('With the BTC and ETH rule, a drop during the day does not sell. The trade is sold at the next open when a daily candle closes at or below the exit price. That price is worked out again every day and can also move down. A target, if you set one, still sells as soon as it is reached.', 'Avec la règle BTC et ETH, une baisse en cours de journée ne vend pas. Le trade est vendu à l’ouverture suivante quand une bougie journalière clôture au prix de sortie ou en dessous. Ce prix est recalculé chaque jour et peut aussi baisser. Un objectif, si vous en mettez un, vend dès qu’il est atteint.')}</li>
         <li>${tr('If both the stop and the target fall inside the same candle, the stop is assumed to have hit first (the cautious assumption).', 'Si le stop et l’objectif sont tous deux dans la même bougie, on suppose que le stop a été touché en premier (hypothèse prudente).')}</li>
@@ -42,14 +43,14 @@ export function mountPaper({ bar, trades, journal }) {
   });
 
   journal.innerHTML = `
-      <div class="grid stats" id="pResults" style="margin-bottom:14px"></div>
+      <div class="grid stats" id="pResults"></div>
       <div class="card"><h2>${tr('Account value after each closed trade', 'Valeur du compte après chaque trade clôturé')}</h2><div class="chartbox xs" id="pEq" role="img" aria-label="${tr('Account value after each closed trade', 'Valeur du compte après chaque trade clôturé')}"></div><p class="note" id="pEqNote"></p></div>
       <div class="card"><h2>${tr('Closed trades', 'Trades clôturés')}</h2><div id="pInsights"></div>
-        <div class="tw" role="region" aria-label="${tr('Closed trades', 'Trades clôturés')}" tabindex="0"><table><thead><tr><th>${tr('Coin', 'Crypto')}</th><th>${tr('Closed', 'Clôturé')}</th><th>${tr('Entry → exit', 'Entrée → sortie')}</th><th>${tr('Profit / loss', 'Gain / perte')}</th><th>${tr('Closed by', 'Clôturé par')}</th><th>${tr('Feeling', 'Ressenti')}</th><th>${tr('Why', 'Pourquoi')}</th><th>${tr('Lesson', 'Leçon')}</th></tr></thead><tbody id="pHist"></tbody></table></div>
+        <div class="tw" role="region" aria-label="${tr('Closed trades', 'Trades clôturés')}" tabindex="0"><table><thead><tr><th>${tr('Coin', 'Crypto')}</th><th>${tr('Closed', 'Clôturé')}</th><th>${tr('Entry → exit', 'Entrée → sortie')}</th><th>${tr('Profit / loss', 'Gain / perte')}</th><th>${tr('Closed by', 'Clôturé par')}</th><th>${tr('Feeling', 'Ressenti')}</th><th class="wrap">${tr('Why', 'Pourquoi')}</th><th class="wrap">${tr('Lesson', 'Leçon')}</th></tr></thead><tbody id="pHist"></tbody></table></div>
         ${explain('journal')}
       </div>
       <div class="card"><h2>${tr('Save or restart', 'Sauvegarder ou recommencer')}</h2>
-        <div class="flex"><button class="btn alt sm" type="button" id="pCsv">${tr('Export journal (CSV)', 'Exporter le journal (CSV)')}</button><button class="btn alt sm" type="button" id="pJson">${tr('Back up account (JSON)', 'Sauvegarder le compte (JSON)')}</button><label class="btn alt sm" style="margin:0">${tr('Restore backup', 'Restaurer une sauvegarde')}<input type="file" id="pImp" accept="application/json,.json" class="sr-only"></label><span class="spacer"></span><button class="btn danger sm" type="button" id="pReset">${tr('Reset account…', 'Réinitialiser le compte…')}</button></div>
+        <div class="flex"><button class="btn alt sm hint-start" type="button" id="pCsv">${tr('Export journal (CSV)', 'Exporter le journal (CSV)')}</button><button class="btn alt sm hint-start" type="button" id="pJson">${tr('Back up account (JSON)', 'Sauvegarder le compte (JSON)')}</button><label class="btn alt sm">${tr('Restore backup', 'Restaurer une sauvegarde')}<input type="file" id="pImp" accept="application/json,.json" class="sr-only"></label><span class="spacer"></span><button class="btn danger sm" type="button" id="pReset">${tr('Reset account…', 'Réinitialiser le compte…')}</button></div>
         <div id="pResetForm"></div>
       </div>`;
   $('#pCsv').onclick = exportCsv;
@@ -78,6 +79,7 @@ function renderBar() {
   const { start, cash, pos } = account(),
     eq = equity();
   const st = (k, v, w) => `<div><span class="k">${k}</span><b class="v">${v}</b><span class="w">${w}</span></div>`;
+  $('#pNew').dataset.hint = focus().coin;
   $('#pStats').innerHTML =
     st(tr('Account value', 'Valeur du compte'), fmtUsd(eq), `${chgHtml((eq / start - 1) * 100)} ${tr('since start', 'depuis le départ')}`) +
     st(tr('Available', 'Disponible'), fmtUsd(cash), tr('virtual cash', 'argent fictif')) +
@@ -109,11 +111,11 @@ function renderOpen() {
     }
     $('.pos-live', el).innerHTML = liveHtml(p);
   }
-  const replay = pending.length && pos.length ? `<p class="warn">${tr(`⚠ ${pending.map(esc).join(', ')}: the time you were away is not fully checked yet. New try every 30 seconds.`, `⚠ ${pending.map(esc).join(', ')} : la durée de votre absence n’est pas encore entièrement vérifiée. Nouvel essai toutes les 30 secondes.`)}</p>` : '';
+  const replay = pending.length && pos.length ? `<p class="warn">${tr(`⚠ ${pending.map(esc).join(', ')}: the time you were away is not fully checked yet. New try every 34 seconds.`, `⚠ ${pending.map(esc).join(', ')} : la durée de votre absence n’est pas encore entièrement vérifiée. Nouvel essai toutes les 34 secondes.`)}</p>` : '';
   $('#pTickSrc').innerHTML = replay + (!pos.length
     ? ''
     : ts
-    ? srcLine('binance', ts, tr('checked every 30 s', 'vérifié toutes les 30 s')) +
+    ? srcLine('binance', ts, tr('checked every 34 s', 'vérifié toutes les 34 s')) +
       (err ? `<p class="warn" role="alert">${tr(`⚠ Latest price check failed: ${esc(err)} Stops are not being checked until prices are back.`, `⚠ La dernière vérification des prix a échoué : ${esc(err)} Les stops ne sont pas vérifiés tant que les prix ne reviennent pas.`)}</p>` : '')
     : err
     ? errorBox(err)
@@ -126,7 +128,7 @@ function liveHtml(p) {
   const now = priceOf(p.sym),
     pl = isNum(now) ? pnlAt(p, now) : null;
   const vs = (v) => fmtPct((v / p.entry - 1) * 100, 1);
-  return `<div class="flex pos-head"><h3><a href="#/chart?coin=${esc(p.sym)}">${esc(p.sym)}</a></h3><span class="spacer"></span><span class="tnum">${pl == null ? '—' : `<b>${signed(pl)}</b> ${chgHtml((pl / p.cost) * 100, 1)}`}</span></div>
+  return `<div class="flex pos-head"><h3><a href="#/chart?coin=${esc(p.sym)}">${coinIcon(p.sym)}${esc(p.sym)}</a></h3><span class="spacer"></span><span class="tnum">${pl == null ? '—' : `<b>${signed(pl)}</b> ${chgHtml((pl / p.cost) * 100, 1)}`}</span></div>
     ${track(p, now)}
     <div class="pos-lv"><span>${p.sl ? `${p.trail === VOTE ? tr('Sold if a day closes at', 'Vendu si le jour clôture à') : 'Stop'} <b class="down">${fmtPrice(p.sl)}</b> ${vs(p.sl)}` : `<span class="warn">⚠ ${tr('No stop-loss', 'Pas de stop-loss')}</span>`}</span><span>${p.tp ? `${tr('Target', 'Objectif')} <b class="up">${fmtPrice(p.tp)}</b> ${vs(p.tp)}` : p.trail === VOTE ? tr('BTC and ETH rule', 'Règle BTC et ETH') : p.trail ? tr(`Stop follows the rise (${p.trail})`, `Le stop suit la hausse (${tfShort(p.trail)})`) : tr('No target', 'Pas d’objectif')}</span></div>
     <p class="note">${tr('Bought', 'Acheté')} ${fmtUsd(p.cost)} ${tr('at', 'à')} ${fmtPrice(p.entry)} · ${tr('now', 'actuel')} <b>${isNum(now) ? fmtPrice(now) : '—'}</b> · ${ago(p.ts)}</p>`;
@@ -153,8 +155,8 @@ function openForm(id, act) {
   box.innerHTML = `<form class="info" novalidate>${
     selling
       ? `<label for="ls-${esc(id)}">${tr('What did you learn from this trade? (optional)', 'Qu’avez-vous appris de ce trade ? (facultatif)')}</label><textarea id="ls-${esc(id)}" name="lesson" rows="2" placeholder="${tr('e.g. next time I will stick to the plan', 'ex. la prochaine fois je m’en tiendrai au plan')}"></textarea>`
-      : `<div class="row" style="margin:0">${field('sl', tr('Stop-loss price', 'Prix du stop-loss'), p.sl)}${field('tp', tr('Take-profit price', 'Prix du take-profit'), p.tp)}</div><p class="hint">${tr('Leave empty for none.', 'Laissez vide pour ne pas en mettre.')}</p><label class="tk-trail"><input type="checkbox" name="trail"${p.trail ? ' checked' : ''}> ${voting ? tr('The BTC and ETH rule decides the exit', 'La règle BTC et ETH décide de la sortie') : `${tr('The stop follows the rise', 'Le stop suit la hausse')} (${tfShort(p.trail || '1d')})`}</label>`
-  }<div class="flex" style="margin-top:8px"><button class="btn sm" type="submit">${selling ? tr('Sell at market price', 'Vendre au prix du marché') : tr('Save', 'Enregistrer')}</button><button class="btn ghost sm" type="button">${tr('Cancel', 'Annuler')}</button></div><p class="note" role="status"></p></form>`;
+      : `<div class="row">${field('sl', tr('Stop-loss price', 'Prix du stop-loss'), p.sl)}${field('tp', tr('Take-profit price', 'Prix du take-profit'), p.tp)}</div><p class="hint">${tr('Leave empty for none.', 'Laissez vide pour ne pas en mettre.')}</p><label class="tk-trail"><input type="checkbox" name="trail"${p.trail ? ' checked' : ''}> ${voting ? tr('The BTC and ETH rule decides the exit', 'La règle BTC et ETH décide de la sortie') : `${tr('The stop follows the rise', 'Le stop suit la hausse')} (${tfShort(p.trail || '1d')})`}</label>`
+  }<div class="flex"><button class="btn sm" type="submit">${selling ? tr('Sell at market price', 'Vendre au prix du marché') : tr('Save', 'Enregistrer')}</button><button class="btn ghost sm" type="button">${tr('Cancel', 'Annuler')}</button></div><p class="note" role="status"></p></form>`;
   const form = $('form', box),
     submit = $('[type="submit"]', form),
     msg = $('[role="status"]', form);
@@ -226,12 +228,14 @@ function renderJournal() {
     st(tr('Win rate', 'Taux de réussite'), hist.length ? fmtPct((wins.length / hist.length) * 100, 0, false) : '—', hist.length ? tr(`${wins.length} won, ${losses.length} lost`, `${wins.length} gagné${wins.length > 1 ? 's' : ''}, ${losses.length} perdu${losses.length > 1 ? 's' : ''}`) : '') +
     st(tr('Average win / loss', 'Gain / perte moyen'), hist.length ? `<small>${mean(wins)} / ${mean(losses)}</small>` : '—', lost ? tr(`profit factor ${fmtNum(sum(wins) / lost, 2)}`, `facteur de profit ${fmtNum(sum(wins) / lost, 2)}`) : '');
 
+  $('#pCsv').dataset.hint = hist.length ? `${fmtDate(hist[hist.length - 1].ts)} → ${fmtDate(hist[0].ts)}` : tr('No closed trades yet', 'Aucun trade clôturé pour l’instant');
+  $('#pJson').dataset.hint = tr(`Account on ${fmtDate(Date.now())}`, `Compte au ${fmtDate(Date.now())}`);
   $('#pHist').innerHTML = hist.length
     ? hist
-        .slice(0, 100)
+        .slice(0, 144)
         .map(
-          (x) => `<tr><td><b>${esc(x.sym)}</b></td><td>${fmtDateTime(x.ts)}</td><td>${fmtPrice(x.entry)} → ${fmtPrice(x.exit)}</td><td>${signed(x.pnl)}${
-            isNum(x.pct) ? `<div style="font-size:12px">${chgHtml(x.pct)}</div>` : ''
+          (x) => `<tr><td><span class="coin">${coinIcon(x.sym)}${esc(x.sym)}</span></td><td>${fmtDateTime(x.ts)}</td><td>${fmtPrice(x.entry)} → ${fmtPrice(x.exit)}</td><td>${signed(x.pnl)}${
+            isNum(x.pct) ? `<div>${chgHtml(x.pct)}</div>` : ''
           }</td><td>${esc(lbl(x.why))}</td><td>${esc(x.emotion ? lbl(x.emotion) : '—')}</td><td class="wrap">${esc(x.note || '—')}</td><td class="wrap">${esc(x.lesson || '—')}</td></tr>`
         )
         .join('')
@@ -259,7 +263,7 @@ function insights(hist) {
   const holds = hist.filter((x) => x.opened).map((x) => x.ts - x.opened);
   const avgHold = holds.length ? holds.reduce((s, x) => s + x, 0) / holds.length : null;
   const holdTxt = avgHold ? (avgHold < 36e5 ? fmtNum(avgHold / 6e4, 0) + ' min' : avgHold < 864e5 ? fmtNum(avgHold / 36e5, 1) + tr(' hours', ' heures') : fmtNum(avgHold / 864e5, 1) + tr(' days', ' jours')) : '';
-  el.innerHTML = `<div class="info"><b>${tr('What your journal says', 'Ce que dit votre journal')}</b><ul style="margin:6px 0 0;padding-left:18px">${rows}${
+  el.innerHTML = `<div class="info"><b>${tr('What your journal says', 'Ce que dit votre journal')}</b><ul>${rows}${
     noStop ? `<li class="warn">${tr(`${noStop} trade${noStop > 1 ? 's were' : ' was'} opened without a stop-loss.`, `${noStop} trade${noStop > 1 ? 's ont été ouverts' : ' a été ouvert'} sans stop-loss.`)}</li>` : ''
   }${avgHold ? `<li>${tr(`Average holding time: ${holdTxt}.`, `Durée moyenne de détention : ${holdTxt}.`)}</li>` : ''}</ul></div>`;
 }
@@ -286,12 +290,12 @@ function equityChart({ hist, start }) {
   if (!eqChart) {
     eqChart = makeChart(el, { timeScale: { timeVisible: true } });
     eqChart._s = eqChart.addSeries(LWC.BaselineSeries, {
-      topLineColor: '#34d399',
-      topFillColor1: 'rgba(52,211,153,.25)',
-      topFillColor2: 'rgba(52,211,153,.02)',
-      bottomLineColor: '#f87171',
-      bottomFillColor1: 'rgba(248,113,113,.02)',
-      bottomFillColor2: 'rgba(248,113,113,.25)',
+      topLineColor: COLORS.up,
+      topFillColor1: 'rgba(55, 233, 144, 0.21)',
+      topFillColor2: 'rgba(55, 233, 144, 0.02)',
+      bottomLineColor: COLORS.down,
+      bottomFillColor1: 'rgba(233, 89, 89, 0.02)',
+      bottomFillColor2: 'rgba(233, 89, 89, 0.21)',
       lineWidth: 2,
       priceLineVisible: false,
       priceFormat: { type: 'price', precision: currency.decimals, minMove: 1 / 10 ** currency.decimals },
@@ -305,8 +309,8 @@ function equityChart({ hist, start }) {
 
 function resetForm() {
   const el = $('#pResetForm');
-  el.innerHTML = `<div class="err" style="margin-top:12px"><p>${tr('<strong>Reset the practice account?</strong> All open trades and history will be deleted. Export a backup first if you want to keep the journal.', '<strong>Réinitialiser le compte d’entraînement ?</strong> Tous les trades ouverts et tout l’historique seront supprimés. Exportez d’abord une sauvegarde si vous voulez garder le journal.')}</p>
-    <div class="row" style="margin:8px 0"><div><label for="pStart">${tr(`Starting virtual balance (${currency.symbol})`, `Solde fictif de départ (${currency.symbol})`)}</label><input id="pStart" type="number" min="1" step="any" value="${roundShown(10000)}"></div></div>
+  el.innerHTML = `<div class="err"><p>${tr('<strong>Reset the practice account?</strong> All open trades and history will be deleted. Export a backup first if you want to keep the journal.', '<strong>Réinitialiser le compte d’entraînement ?</strong> Tous les trades ouverts et tout l’historique seront supprimés. Exportez d’abord une sauvegarde si vous voulez garder le journal.')}</p>
+    <div class="row"><div><label for="pStart">${tr(`Starting virtual balance (${currency.symbol})`, `Solde fictif de départ (${currency.symbol})`)}</label><input id="pStart" type="number" min="1" step="any" value="${roundShown(10000)}"></div></div>
     <div class="flex"><button class="btn danger" type="button" id="pDoReset">${tr('Delete everything and restart', 'Tout supprimer et recommencer')}</button><button class="btn ghost" type="button" id="pNoReset">${tr('Cancel', 'Annuler')}</button></div></div>`;
   $('#pNoReset').onclick = () => (el.innerHTML = '');
   $('#pDoReset').onclick = () => {

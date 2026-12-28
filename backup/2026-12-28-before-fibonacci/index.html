@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://data-api.binance.vision https://api.coingecko.com https://api.alternative.me; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#06050a">
+<meta name="description" content="Learn to read the crypto market from zero: live prices, Fear & Greed, candlestick charts, rules-based analysis, risk calculator, paper trading and a beginner academy." data-fr="Apprenez à lire le marché crypto en partant de zéro : prix en direct, Fear & Greed, graphiques en bougies, analyse à règles fixes, calculateur de risque, trading fictif et académie pour débutants.">
+<title>Meszaros · learn crypto from zero</title>
+<link rel="icon" href="assets/favicon.svg?v=3" type="image/svg+xml">
+<link rel="preload" href="vendor/fonts/syne/syne-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/app.css?v=16">
+<script type="module" src="assets/js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-fr="Aller au contenu">Skip to content</a>
+<div id="bootWarn" class="bootwarn" role="alert"><p style="margin:0 0 6px"><b>The app could not start.</b> If you opened <code>index.html</code> by double-clicking it, that is the reason: browsers block this kind of app from local files. Open it from a web address instead (your website, or <code>node serve.mjs</code> then <code>http://127.0.0.1:8080</code>). Otherwise, check that JavaScript is enabled.</p><p lang="fr" style="margin:0"><b>L’application n’a pas pu démarrer.</b> Si vous avez ouvert <code>index.html</code> en double-cliquant dessus, c’est la raison : les navigateurs bloquent ce type d’application depuis un fichier local. Ouvrez-la depuis une adresse web (votre site, ou <code>node serve.mjs</code> puis <code>http://127.0.0.1:8080</code>). Sinon, vérifiez que JavaScript est activé.</p></div>
+
+<header class="top">
+  <a class="logo" href="#/home" aria-label="Meszaros, market overview" data-fr-label="Meszaros, vue du marché">
+    <img src="assets/favicon.svg?v=3" width="32" height="32" alt="">
+    <span>Meszaros <small data-fr="apprendre · analyser · pratiquer">learn · analyse · practise</small></span>
+  </a>
+  <button type="button" class="switch" id="modeBtn" aria-pressed="true" aria-label="Beginner mode" data-fr-label="Mode débutant" aria-describedby="modeHelp"><span class="knob" aria-hidden="true"></span><span id="modeLbl">Beginner mode</span></button>
+  <span id="modeHelp" class="sr-only" data-fr="Quand il est activé, chaque chiffre affiche une explication « Qu’est-ce que ça veut dire ? ».">When on, every number shows a “What does this mean?” explanation.</span>
+  <button type="button" class="lang" id="langSel" data-lang="en" aria-label="FR / EN: switch to French" data-fr-label="FR / EN : passer en anglais"><span lang="fr">FR</span><span aria-hidden="true">/</span><span lang="en">EN</span></button>
+  <label class="cur"><span id="curShown" aria-hidden="true">USD</span><select id="curPick" aria-label="Currency" data-fr-label="Devise"></select></label>
+  <details class="sources" id="sources">
+    <summary aria-label="Data sources status" data-fr-label="État des sources de données"><span id="srcSum"><span class="dot" aria-hidden="true"></span><span>Connecting…</span></span></summary>
+    <div class="panel"><h2 style="font-size:15px" data-fr="Sources de données en direct">Live data sources</h2><ul id="srcList"></ul>
+      <p class="note" id="srcRate" hidden></p>
+      <p class="note" data-fr="Chaque chiffre de ce site vient de l’une de ces sources publiques et indique quand il a été récupéré. Si une source tombe en panne, vous voyez un message au lieu d’un chiffre. Rien n’est jamais inventé.">Every figure on this site comes from one of these public sources and shows when it was fetched. If a source fails, you will see a message instead of a number. Nothing is ever made up.</p></div>
+  </details>
+</header>
+
+<div class="layout">
+  <nav class="side" aria-label="Main" data-fr-label="Menu principal">
+    <a href="#/home" data-page="home"><span data-fr="Marché">Market</span></a>
+    <a href="#/chart" data-page="chart"><span data-fr="Analyser">Analyse</span></a>
+    <a href="#/signals" data-page="signals"><span data-fr="Trader">Trade</span> <span class="badge" id="bTrades"></span></a>
+    <a href="#/academy" data-page="academy"><span data-fr="Apprendre">Learn</span> <span class="badge" id="bAcademy"></span></a>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <section class="page" id="page-home" hidden><h1 tabindex="-1" data-fr="Vue du marché">Market overview</h1><p class="lede" data-fr="Ce que fait le marché crypto en ce moment, en mots simples, à partir de données publiques en direct.">What the crypto market is doing right now, in plain words, from live public data.</p><div class="body"></div></section>
+    <section class="page sub-page" id="page-feargreed" hidden><h2 class="sec-title" tabindex="-1" data-fr="Indice Fear &amp; Greed (peur et avidité)">Fear &amp; Greed Index</h2><p class="lede" data-fr="Un thermomètre quotidien des émotions des investisseurs crypto, de 0 (peur extrême) à 100 (avidité extrême).">A daily thermometer of the crypto crowd’s emotions, from 0 (extreme fear) to 100 (extreme greed).</p><div class="body"></div></section>
+    <section class="page" id="page-chart" hidden><h1 tabindex="-1" data-fr="Analyser une crypto">Analyse a coin</h1><p class="lede" data-fr="Choisissez une crypto : le graphique, le verdict des règles et le test « Et si… ? » la suivent.">Choose a coin: the chart, the verdict of the rules and the “What if…?” test all follow it.</p><div class="body"></div></section>
+    <section class="page sub-page" id="page-analysis" hidden><h2 class="sec-title" tabindex="-1" data-fr="Acheter, vendre ou attendre ?">Buy, sell or wait?</h2><p class="lede" data-fr="Des scénarios ACHETER / VENDRE / ATTENDRE à règles fixes, avec chaque raison affichée. Un outil pour apprendre, pas une prédiction.">Rules-based BUY / SELL / WAIT scenarios with every reason shown. A teaching tool, not a prediction.</p><div class="body"></div></section>
+    <section class="page sub-page" id="page-whatif" hidden><h2 class="sec-title" tabindex="-1" data-fr="Et si j’avais acheté… ?">What if I had bought…?</h2><p class="lede" data-fr="Comment un trade se serait-il terminé ? Rejouez l’historique réel des prix, y compris les baisses effrayantes en cours de route.">How would a trade have turned out? Replay real price history, including the scary dips along the way.</p><div class="body"></div></section>
+    <section class="page" id="page-signals" hidden><h1 tabindex="-1" data-fr="Signaux &amp; test trade">Signals &amp; test trades</h1><p class="lede" data-fr="Repérez un signal ACHETER ou VENDRE, testez-le avec de l’argent fictif au prix réel, puis suivez le résultat.">Spot a BUY or SELL signal, test it with pretend money at the real price, then follow the result.</p><div class="body"></div></section>
+    <section class="page" id="page-academy" hidden><h1 tabindex="-1" data-fr="Académie pour débutants">Beginner academy</h1><p class="lede" data-fr="Des leçons courtes, chacune avec un petit quiz. Commencez par la leçon 1. Votre progression est enregistrée dans ce navigateur.">Short lessons, each with a quick quiz. Start at lesson 1. Your progress is saved in this browser.</p><div class="body"></div></section>
+  </main>
+</div>
+
+<a class="back" href="https://meszaros.fr" aria-label="Back to meszaros.fr" data-fr-label="Retour à meszaros.fr"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg><b>meszaros.fr</b></a>
+
+<footer>
+  <p data-fr="&lt;b&gt;Uniquement éducatif, pas un conseil financier.&lt;/b&gt; Les scénarios sont des résultats de règles, pas des prédictions ni des garanties. Les cryptos sont très volatiles et vous pouvez perdre tout ce que vous investissez. Les performances passées ne prédisent pas les résultats futurs."><b>Education only, not financial advice.</b> Scenarios are rule outputs, not predictions or guarantees. Crypto is very volatile and you can lose everything you invest. Past performance does not predict future results.</p>
+  <p data-fr="Données : &lt;a href=&quot;https://data-api.binance.vision&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;données de marché publiques de Binance&lt;/a&gt;, &lt;a href=&quot;https://www.coingecko.com&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;CoinGecko&lt;/a&gt;, &lt;a href=&quot;https://alternative.me/crypto/fear-and-greed-index/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;alternative.me&lt;/a&gt;. Graphiques : &lt;a href=&quot;https://www.tradingview.com/lightweight-charts/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;TradingView Lightweight Charts™&lt;/a&gt; (Apache-2.0). Vos réglages, votre journal et votre compte fictif sont enregistrés uniquement dans ce navigateur.">Data: <a href="https://data-api.binance.vision" target="_blank" rel="noopener noreferrer">Binance public market data</a>, <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a>, <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">alternative.me</a>. Charts: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a> (Apache-2.0). Your settings, journal and paper account are stored only in this browser.</p>
+</footer>
+
+<dialog class="drawer wide" id="page-checklist" aria-labelledby="t-checklist">
+  <header><h2 id="t-checklist" autofocus tabindex="-1" data-fr="Check-list quotidienne avant de trader">Daily pre-trade checklist</h2><button type="button" class="iconbtn" data-close aria-label="Close" data-fr-label="Fermer">✕</button></header>
+  <div class="drawer-body"><p class="lede" data-fr="Onze questions honnêtes avant chaque trade, réel ou fictif.">Eleven honest questions before any trade, real or practice.</p><div class="body"></div></div>
+</dialog>
+<dialog class="drawer wide" id="page-risk" aria-labelledby="t-risk">
+  <header><h2 id="t-risk" autofocus tabindex="-1" data-fr="Calculateur de risque">Risk calculator</h2><button type="button" class="iconbtn" data-close aria-label="Close" data-fr-label="Fermer">✕</button></header>
+  <div class="drawer-body"><p class="lede" data-fr="Combien acheter, décidé par ce que vous êtes prêt à perdre.">How much to buy, decided by how much you are willing to lose.</p><div class="body"></div></div>
+</dialog>
+<dialog class="drawer wide" id="page-glossary" aria-labelledby="t-glossary">
+  <header><h2 id="t-glossary" autofocus tabindex="-1" data-fr="Glossaire">Glossary</h2><button type="button" class="iconbtn" data-close aria-label="Close" data-fr-label="Fermer">✕</button></header>
+  <div class="drawer-body"><p class="lede" data-fr="Chaque mot de trading utilisé sur ce site, expliqué simplement. Touchez n’importe quel mot souligné en pointillés pour ouvrir son explication.">Every trading word used on this site, explained simply. Tap any dotted-underlined word elsewhere to open its explanation.</p><div class="body"></div></div>
+</dialog>
+
+<datalist id="coinList"></datalist>
+
+<dialog id="termDlg" aria-labelledby="termTitle">
+  <div id="termBody"></div>
+  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="termClose" type="button" data-fr="Fermer">Close</button><a class="btn alt" href="#/glossary" id="termAll" data-fr="Ouvrir le glossaire">Open the glossary</a></div>
+</dialog>
+</body>
+</html>

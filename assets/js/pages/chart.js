@@ -6,9 +6,16 @@ import { focus, setFocus, onFocus } from '../focus.js';
 import { openOn, onAccount } from '../account.js';
 import { ema, sma, bollinger } from '../indicators.js';
 import { tr, LOCALE, tfShort } from '../i18n.js';
+import { coinIcon } from '../coins.js';
 import { LWC, makeChart, COLORS, candleData, volumeData, priceLineData, candleStory, priceFormatFor, toSec } from '../chartkit.js';
 
 const QUICK = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'LINK'];
+const POLL_SECONDS = 8;
+const FIRST_CANDLES = 610;
+const OLDER_CANDLES = 987;
+const ZOOM_IN = 34 / 55;
+const ZOOM_OUT = 55 / 34;
+const BIG_STEP = 8;
 const prefs = Object.assign({ vol: true, ema20: true, ema50: true, ema200: false, bb: false }, store.get('chartPrefs', {}));
 
 let root, chart, cs, vs, L = {}, k = [], ind = {}, coin, tf, fetched = 0, err = '';
@@ -25,12 +32,12 @@ export const chartPage = {
           ${coinField('cCoin', tr('Coin', 'Crypto'), coin)}
           <div>${tfSeg('cTf', tf)}</div>
         </div>
-        <div class="chips" aria-label="${tr('Popular coins', 'Cryptos populaires')}">${QUICK.map((c) => `<button type="button" class="chip" data-coin="${c}">${c}</button>`).join('')}</div>
+        <div class="chips" aria-label="${tr('Popular coins', 'Cryptos populaires')}">${QUICK.map((c) => `<button type="button" class="chip" data-coin="${c}">${coinIcon(c)}${c}</button>`).join('')}</div>
         <div id="cVerdict" aria-live="polite"></div>
       </div>
       <div class="card">
-        <div class="toolbar" style="margin-top:0" role="group" aria-label="${tr('Chart layers', 'Couches du graphique')}">
-          ${tog('vol', 'Volume', 'rgba(169,159,194,.6)')}
+        <div class="toolbar" role="group" aria-label="${tr('Chart layers', 'Couches du graphique')}">
+          ${tog('vol', 'Volume', COLORS.bb)}
           ${tog('ema20', 'EMA 20', COLORS.ema20)}
           ${tog('ema50', 'EMA 50', COLORS.ema50)}
           ${tog('ema200', 'EMA 200', COLORS.ema200, 'dash')}
@@ -67,7 +74,7 @@ export const chartPage = {
             `<b style="color:${COLORS.ema20}">EMA 20</b>, <b style="color:${COLORS.ema50}">EMA 50</b> et <b style="color:${COLORS.ema200}">EMA 200</b> sont des moyennes mobiles : des lignes de prix lissées sur les 20, 50 ou 200 dernières bougies. Un prix au-dessus suggère une tendance haussière.`
           )}</p>
           ${explain('ema')}
-          <p style="margin-top:10px">${tr('<b>Bollinger Bands</b> (dotted) wrap the price in a channel that widens when price is wild and narrows when it is calm.', 'Les <b>bandes de Bollinger</b> (pointillés) entourent le prix d’un canal qui s’élargit quand le prix s’agite et se resserre quand il est calme.')}</p>
+          <p>${tr('<b>Bollinger Bands</b> (dotted) wrap the price in a channel that widens when price is wild and narrows when it is calm.', 'Les <b>bandes de Bollinger</b> (pointillés) entourent le prix d’un canal qui s’élargit quand le prix s’agite et se resserre quand il est calme.')}</p>
           ${explain('bollinger')}
         </div>
       </div></details>`;
@@ -91,8 +98,8 @@ export const chartPage = {
         renderLegend();
       })
     );
-    $('#zIn').onclick = () => zoom(0.7);
-    $('#zOut').onclick = () => zoom(1.4);
+    $('#zIn').onclick = () => zoom(ZOOM_IN);
+    $('#zOut').onclick = () => zoom(ZOOM_OUT);
     $('#zFit').onclick = () => chart.timeScale().fitContent();
     $('#zLast').onclick = () => chart.timeScale().scrollToRealTime();
     root.addEventListener('click', (e) => {
@@ -109,7 +116,7 @@ export const chartPage = {
     setFocus(params);
     follow();
     clearInterval(pollT);
-    pollT = setInterval(poll, 10000);
+    pollT = setInterval(poll, POLL_SECONDS * 1000);
   },
   hide() {
     clearInterval(pollT);
@@ -118,7 +125,7 @@ export const chartPage = {
 
 function tog(id, label, color, style = '') {
   return `<label class="toggle"><input type="checkbox" data-layer="${id}"${prefs[id] ? ' checked' : ''}><span class="sw" aria-hidden="true" style="background:${color}${
-    style === 'dash' ? ';background:repeating-linear-gradient(90deg,' + color + ' 0 4px,transparent 4px 6px)' : style === 'dot' ? ';background:repeating-linear-gradient(90deg,' + color + ' 0 2px,transparent 2px 4px)' : ''
+    style === 'dash' ? ';background:repeating-linear-gradient(90deg,' + color + ' 0 5px,transparent 5px 8px)' : style === 'dot' ? ';background:repeating-linear-gradient(90deg,' + color + ' 0 2px,transparent 2px 5px)' : ''
   }"></span>${label}</label>`;
 }
 
@@ -131,9 +138,9 @@ function build() {
     wickDownColor: COLORS.down,
     borderVisible: false,
   });
-  cs.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.24 } });
+  cs.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.21 } });
   vs = chart.addSeries(LWC.HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
-  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 1 - 0.21, bottom: 0 } });
   const line = (color, title, style = LWC.LineStyle.Solid, width = 2) =>
     chart.addSeries(LWC.LineSeries, { color, lineWidth: width, lineStyle: style, title, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
   L.ema20 = line(COLORS.ema20, 'EMA 20');
@@ -158,8 +165,8 @@ function build() {
   });
   chart.timeScale().subscribeVisibleLogicalRangeChange(
     debounce((r) => {
-      if (r && r.from < 15 && !loadingOlder && !noOlder && k.length && k.length < 6000) loadOlder();
-    }, 150)
+      if (r && r.from < 13 && !loadingOlder && !noOlder && k.length && k.length < 6765) loadOlder();
+    }, 144)
   );
 }
 
@@ -169,13 +176,13 @@ function applyLayers() {
   L.ema50.applyOptions({ visible: prefs.ema50 });
   L.ema200.applyOptions({ visible: prefs.ema200 });
   for (const s of [L.bbU, L.bbM, L.bbL]) s.applyOptions({ visible: prefs.bb });
-  cs.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: prefs.vol ? 0.24 : 0.06 } });
+  cs.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: prefs.vol ? 0.21 : 0.05 } });
 }
 
 function renderLegend() {
   const it = [];
-  it.push(`<span><i style="border-color:${COLORS.up};border-top-width:8px;width:8px"></i>${tr('Rising candle', 'Bougie haussière')}</span>`);
-  it.push(`<span><i style="border-color:${COLORS.down};border-top-width:8px;width:8px"></i>${tr('Falling candle', 'Bougie baissière')}</span>`);
+  it.push(`<span><i class="box" style="border-color:${COLORS.up}"></i>${tr('Rising candle', 'Bougie haussière')}</span>`);
+  it.push(`<span><i class="box" style="border-color:${COLORS.down}"></i>${tr('Falling candle', 'Bougie baissière')}</span>`);
   if (prefs.ema20) it.push(`<span><i style="border-color:${COLORS.ema20}"></i>EMA 20</span>`);
   if (prefs.ema50) it.push(`<span><i style="border-color:${COLORS.ema50}"></i>EMA 50</span>`);
   if (prefs.ema200) it.push(`<span><i class="dash" style="border-color:${COLORS.ema200}"></i>EMA 200</span>`);
@@ -206,7 +213,7 @@ function drawTrades() {
   tradeLines = [];
   const add = (price, color, title) => price && tradeLines.push(cs.createPriceLine({ price: toShown(price), color, title, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true }));
   for (const p of list) {
-    add(p.entry, '#b69cff', tr('My buy', 'Mon achat'));
+    add(p.entry, COLORS.strong, tr('My buy', 'Mon achat'));
     add(p.sl, COLORS.down, 'Stop');
     add(p.tp, COLORS.up, tr('Target', 'Objectif'));
   }
@@ -244,7 +251,7 @@ async function load() {
   $('#cMsg').innerHTML = '';
   $('#cInfo').innerHTML = `<div class="loading">${tr('Loading candles…', 'Chargement des bougies…')}</div>`;
   try {
-    const data = await getKlines(coin, tf, { limit: 500 });
+    const data = await getKlines(coin, tf, { limit: FIRST_CANDLES });
     if (my !== reqId) return;
     if (!data.length) throw new Error(tr(`Binance returned no candles for ${coin}/USDT.`, `Binance n’a renvoyé aucune bougie pour ${coin}/USDT.`));
     k = data;
@@ -252,7 +259,7 @@ async function load() {
     err = '';
     setAll();
     const n = k.length;
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - (innerWidth < 600 ? 60 : 120)), to: n + 3 });
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - (innerWidth < 610 ? 55 : 144)), to: n + 3 });
     showInfo(n - 1);
     drawTrades();
     renderSrc();
@@ -268,9 +275,9 @@ async function load() {
     $('#cSrc').innerHTML = '';
     try {
       const u = await getUniverse();
-      const sugg = u.list.filter((x) => x.base.startsWith(coin.slice(0, 2))).slice(0, 6);
+      const sugg = u.list.filter((x) => x.base.startsWith(coin.slice(0, 2))).slice(0, 5);
       if (sugg.length && my === reqId)
-        $('#cMsg').insertAdjacentHTML('beforeend', `<p class="note">${tr('Did you mean:', 'Vouliez-vous dire :')} ${sugg.map((s) => `<button type="button" class="chip" data-coin="${s.base}">${s.base}</button>`).join(' ')}</p>`);
+        $('#cMsg').insertAdjacentHTML('beforeend', `<p class="note">${tr('Did you mean:', 'Vouliez-vous dire :')} ${sugg.map((s) => `<button type="button" class="chip" data-coin="${s.base}">${coinIcon(s.base)}${s.base}</button>`).join(' ')}</p>`);
       $('#cMsg').querySelectorAll('[data-coin]').forEach((b) => b.addEventListener('click', () => setCoin(b.dataset.coin)));
     } catch {}
   }
@@ -280,13 +287,13 @@ async function loadOlder() {
   loadingOlder = true;
   const my = reqId;
   try {
-    const older = await getKlines(coin, tf, { limit: 1000, endTime: k[0].t - 1 });
+    const older = await getKlines(coin, tf, { limit: OLDER_CANDLES, endTime: k[0].t - 1 });
     if (my !== reqId) return;
     if (!older.length) {
       noOlder = true;
       return;
     }
-    if (older.length < 1000) noOlder = true;
+    if (older.length < OLDER_CANDLES) noOlder = true;
     const r = chart.timeScale().getVisibleLogicalRange();
     k = older.concat(k);
     setAll(r ? { from: r.from + older.length, to: r.to + older.length } : null);
@@ -352,8 +359,8 @@ function renderSrc() {
       ? `<p class="warn" role="alert">${tr(`⚠ Live update failed: ${esc(err)} The chart shows data as of ${fmtTime(fetched)}.`, `⚠ La mise à jour en direct a échoué : ${esc(err)} Le graphique montre les données de ${fmtTime(fetched)}.`)}</p>`
       : '') +
     `<p class="note">${tr(
-      `Updates every 10 seconds while this page is open. The right-most candle${lastK.closed ? '' : ' is still forming and'} can still change.`,
-      `Mise à jour toutes les 10 secondes tant que cette page est ouverte. La bougie la plus à droite${lastK.closed ? '' : ' est encore en formation et'} peut encore changer.`
+      `Updates every ${POLL_SECONDS} seconds while this page is open. The right-most candle${lastK.closed ? '' : ' is still forming and'} can still change.`,
+      `Mise à jour toutes les ${POLL_SECONDS} secondes tant que cette page est ouverte. La bougie la plus à droite${lastK.closed ? '' : ' est encore en formation et'} peut encore changer.`
     )}</p>` +
     pastRateNote();
 }
@@ -375,10 +382,10 @@ function showInfo(i) {
   const prev = k[i - 1];
   const vsPrev = prev ? ((x.c - prev.c) / prev.c) * 100 : null;
   $('#cInfo').innerHTML = `<div class="head"><span class="${st.rising ? 'up' : st.falling ? 'down' : 'flat'}" aria-hidden="true">${st.rising ? '▲' : st.falling ? '▼' : '■'}</span> ${esc(st.head)}</div>
-    <div class="muted" style="font-size:12.5px">${esc(coin)}/USDT · ${isDollar() ? '' : tr(`prices in ${currency.code}`, `prix en ${currency.code}`) + ' · '}${rangeLabel(x)}${x.closed ? '' : ` · <span class="warn">${tr('still forming', 'en formation')}</span>`}</div>
+    <div class="muted">${esc(coin)}/USDT · ${isDollar() ? '' : tr(`prices in ${currency.code}`, `prix en ${currency.code}`) + ' · '}${rangeLabel(x)}${x.closed ? '' : ` · <span class="warn">${tr('still forming', 'en formation')}</span>`}</div>
     <div class="ohlc"><span>${tr('Open', 'Ouverture')} <b>${fmtPrice(x.o)}</b></span><span>${tr('High', 'Plus haut')} <b>${fmtPrice(x.h)}</b></span><span>${tr('Low', 'Plus bas')} <b>${fmtPrice(x.l)}</b></span><span>${x.closed ? tr('Close', 'Clôture') : tr('Now', 'Actuel')} <b>${fmtPrice(x.c)}</b></span>
     <span>${tr('Volume', 'Volume')} <b>${fmtNum(x.v, x.v < 100 ? 2 : 0)} ${esc(coin)}</b></span><span>≈ <b>${fmtBig(x.qv).short}</b></span>${isNum(vsPrev) ? `<span>${tr('vs previous close', 'vs clôture précédente')} <b class="${vsPrev >= 0 ? 'up' : 'down'}">${fmtPct(vsPrev, 2)}</b></span>` : ''}</div>
-    <div class="b-only" style="margin-top:6px">${st.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
+    <div class="b-only">${st.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
   return st;
 }
 
@@ -388,7 +395,7 @@ function zoom(f) {
   if (!r) return;
   const span = (r.to - r.from) * f,
     right = r.to;
-  const from = Math.max(-5, right - Math.max(10, span));
+  const from = Math.max(-5, right - Math.max(8, span));
   ts.setVisibleLogicalRange({ from, to: right });
 }
 
@@ -399,10 +406,10 @@ function bindKeys() {
     let i = kbIdx < 0 ? k.length - 1 : kbIdx;
     switch (e.key) {
       case 'ArrowLeft':
-        i -= e.shiftKey ? 10 : 1;
+        i -= e.shiftKey ? BIG_STEP : 1;
         break;
       case 'ArrowRight':
-        i += e.shiftKey ? 10 : 1;
+        i += e.shiftKey ? BIG_STEP : 1;
         break;
       case 'Home':
         i = 0;
@@ -412,12 +419,12 @@ function bindKeys() {
         break;
       case '+':
       case '=':
-        zoom(0.7);
+        zoom(ZOOM_IN);
         e.preventDefault();
         return;
       case '-':
       case '_':
-        zoom(1.4);
+        zoom(ZOOM_OUT);
         e.preventDefault();
         return;
       case 'Escape':

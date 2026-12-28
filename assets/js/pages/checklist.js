@@ -59,12 +59,12 @@ export const checklist = {
     root = sec;
     $('.body', root).innerHTML = `
       <div class="grid two wide-left">
-        <div class="card"><div class="flex"><h2 style="margin:0">${tr(`Before any trade, today (${esc(fmtDate(Date.now()))})`, `Avant tout trade, aujourd’hui (${esc(fmtDate(Date.now()))})`)}</h2></div>
+        <div class="card"><div class="flex"><h2>${tr(`Before any trade, today (${esc(fmtDate(Date.now()))})`, `Avant tout trade, aujourd’hui (${esc(fmtDate(Date.now()))})`)}</h2></div>
           <p class="sub">${tr('What you do on this site ticks itself. Answer the rest honestly. It resets every day. If you cannot tick one, that is your answer: do not trade today.', 'Ce que vous faites sur ce site se coche tout seul. Répondez honnêtement au reste. La liste se remet à zéro chaque jour. Si vous ne pouvez pas en cocher un, vous avez votre réponse : ne tradez pas aujourd’hui.')}</p>
           <div class="progress" aria-hidden="true"><b id="clBar" style="width:0"></b></div>
           <p id="clCount" class="note" role="status"></p>
           <ul class="cl" id="clList"></ul>
-          <div class="flex" style="margin-top:10px"><button type="button" class="btn ghost sm" id="clReset">${tr('Untick all', 'Tout décocher')}</button></div>
+          <div class="flex"><button type="button" class="btn ghost sm" id="clReset">${tr('Untick all', 'Tout décocher')}</button></div>
         </div>
         <div>
           <div class="card" id="clResult"></div>
@@ -125,7 +125,7 @@ function update() {
     else if (streak || k !== todayKey()) break;
     d.setDate(d.getDate() - 1);
   }
-  $('#clStreak').innerHTML = `<p><b style="font-size:24px">${streak}</b> ${tr(
+  $('#clStreak').innerHTML = `<p><b class="big">${streak}</b> ${tr(
     `day${streak === 1 ? '' : 's'} in a row with a completed checklist. ${set.size} day${set.size === 1 ? '' : 's'} in total.`,
     `jour${streak > 1 ? 's' : ''} d’affilée avec une check-list complète. ${set.size} jour${set.size > 1 ? 's' : ''} au total.`
   )}</p><p class="note">${tr('The habit matters more than any single trade.', 'L’habitude compte plus que n’importe quel trade.')}</p>`;

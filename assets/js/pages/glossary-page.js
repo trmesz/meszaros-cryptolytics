@@ -21,7 +21,7 @@ export const glossaryPage = {
     root = sec;
     const tags = [...new Set(Object.values(GLOSSARY).flatMap((g) => g.tags || []))].sort();
     $('.body', root).innerHTML = `
-      <div class="card"><div class="row" style="margin:0"><div><label for="gQ">${tr(`Search ${Object.keys(GLOSSARY).length} terms`, `Rechercher parmi ${Object.keys(GLOSSARY).length} termes`)}</label><input id="gQ" type="search" placeholder="${tr('e.g. stop, RSI, fear…', 'ex. stop, RSI, peur…')}" autocomplete="off" aria-describedby="gCount"></div>
+      <div class="card"><div class="row"><div><label for="gQ">${tr(`Search ${Object.keys(GLOSSARY).length} terms`, `Rechercher parmi ${Object.keys(GLOSSARY).length} termes`)}</label><input id="gQ" type="search" placeholder="${tr('e.g. stop, RSI, fear…', 'ex. stop, RSI, peur…')}" autocomplete="off" aria-describedby="gCount"></div>
         <div><label for="gTag">${tr('Topic', 'Thème')}</label><select id="gTag"><option value="">${tr('All topics', 'Tous les thèmes')}</option>${tags.map((t) => `<option value="${esc(t)}">${esc(TAGS[t] || t)}</option>`).join('')}</select></div></div>
         <p class="note" id="gCount" role="status"></p></div>
       <div class="gl" id="gList"></div>`;

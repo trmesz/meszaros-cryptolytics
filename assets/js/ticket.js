@@ -8,8 +8,8 @@ import { TRAIL_BARS, VOTE, VOTE_MAX_SHARE } from './engine.js';
 import { currency, shownAmount, shownPrice, toUsd } from './currency.js';
 import { tr, tfShort } from './i18n.js';
 
-const EXITS = { 3: [3, 6], 5: [5, 10], 10: [10, 20] };
-const SHARES = [10, 25, 50, 100];
+const EXITS = { 3: [3, 8], 5: [5, 13], 8: [8, 21] };
+const SHARES = [13, 34, 55, 100];
 const MAX_LOSS = 0.0205;
 
 let dlg = null, T = null, timer = null, seq = 0;
@@ -40,7 +40,7 @@ function build() {
       </section>
       <section><h3>${tr('2. How much do you put in?', '2. Combien investissez-vous ?')}</h3>
         <div class="chips" role="group" aria-label="${tr('Preset amounts', 'Montants prédéfinis')}"><button type="button" class="chip" data-size="risk"></button>${SHARES.map(
-          (s) => `<button type="button" class="chip" data-size="${s}" title="${tr(`${s}% of the cash left`, `${s} % de l’argent disponible`)}">${s === 100 ? 'Max' : s + ' %'}</button>`
+          (s) => `<button type="button" class="chip" data-size="${s}" title="${s === 100 ? tr('All the cash left', 'Tout l’argent disponible') : tr(`${s}% of the cash left`, `${s} % de l’argent disponible`)}">${s === 100 ? 'Max' : s + ' %'}</button>`
         ).join('')}</div>
         <label for="tAmt">${tr(`Amount (${currency.symbol})`, `Montant (${currency.symbol})`)}</label><input id="tAmt" type="number" inputmode="decimal" min="1" step="any" autocomplete="off" aria-describedby="tAmt-h"><div class="hint" id="tAmt-h"></div>
         <button type="button" class="linkbtn" id="tRisk">${tr('Work it out in the risk calculator', 'Détailler dans le calculateur de risque')}</button>
@@ -79,7 +79,7 @@ function build() {
     const sym = normCoin($('#tCoin').value);
     if (sym !== T.sym) setCoin(sym);
   };
-  $('#tCoin').addEventListener('input', debounce(() => dlg.open && cachedCoinList().includes(normCoin($('#tCoin').value)) && typed(), 350));
+  $('#tCoin').addEventListener('input', debounce(() => dlg.open && cachedCoinList().includes(normCoin($('#tCoin').value)) && typed(), 377));
   $('#tCoin').addEventListener('change', typed);
   for (const id of ['#tSl', '#tTp', '#tTrail'])
     $(id).addEventListener('input', () => {
@@ -118,7 +118,7 @@ export function openTicket({ sym = focus().coin, sl = 0, tp = 0, trail = '', amt
   T.sym = sym;
   loadQuote();
   clearInterval(timer);
-  timer = setInterval(() => T.price && loadQuote(true), 15000);
+  timer = setInterval(() => T.price && loadQuote(true), 13000);
 }
 
 function closeTicket() {
@@ -170,8 +170,8 @@ function applyExits() {
     $('#tTrail').checked = T.sig.trail;
   } else if (EXITS[T.lv] && T.price) {
     const [s, t] = EXITS[T.lv];
-    put('#tSl', T.price * (1 - s / 100), 6);
-    put('#tTp', T.price * (1 + t / 100), 6);
+    put('#tSl', T.price * (1 - s / 100), 5);
+    put('#tTp', T.price * (1 + t / 100), 5);
     $('#tTrail').checked = false;
   }
 }

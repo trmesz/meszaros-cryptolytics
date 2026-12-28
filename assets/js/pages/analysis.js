@@ -19,7 +19,7 @@ export const analysis = {
     root = sec;
     $('.body', root).innerHTML = `
       <div id="aOut" aria-live="polite"></div>
-      <div class="card"><details><summary class="linkbtn" style="font-size:15px">${tr('The rule book (exactly how the verdict is decided)', 'Le règlement (exactement comment le verdict est décidé)')}</summary>
+      <div class="card"><details><summary class="linkbtn">${tr('The rule book (exactly how the verdict is decided)', 'Le règlement (exactement comment le verdict est décidé)')}</summary>
         <p class="sub">${tr(
           'Every number is calculated in your browser from real, closed Binance candles using fixed rules you can read below. Nothing is predicted by AI, and no “probability of profit” is invented.',
           'Chaque chiffre est calculé dans votre navigateur à partir de vraies bougies Binance clôturées, avec des règles fixes que vous pouvez lire plus bas. Rien n’est prédit par une IA, et aucune « probabilité de gain » n’est inventée.'
@@ -87,7 +87,7 @@ function renderStrip(r) {
     c = dir > 0 ? 'buy' : dir < 0 ? 'sell' : 'wait';
   $('#cVerdict').innerHTML = `<div class="strip ${c}"><span class="sig ${c}">${dir > 0 ? tr('BUY', 'ACHETER') : dir < 0 ? tr('SELL', 'VENDRE') : tr('WAIT', 'ATTENDRE')}</span>
     <span class="strip-txt">${r.votes ? voteText(r) : tr(`${r.score} of ${r.tot} checks bullish on ${esc(coin)} (${tf})`, `${r.score} vérifications haussières sur ${r.tot} pour ${esc(coin)} (${tfShort(tf)})`)} <span class="strip-links"><button type="button" class="linkbtn" data-go="analysis">${tr('See why', 'Voir pourquoi')}</button> <button type="button" class="linkbtn" data-go="whatif">${tr('What if I had bought?', 'Et si j’avais acheté ?')}</button></span></span>
-    <button type="button" class="btn ${dir > 0 ? '' : 'alt'}" id="cTest">${dir > 0 ? tr('Test this trade', 'Tester ce trade') : tr('Test a trade', 'Tester un trade')}</button></div>
+    <button type="button" class="btn ${dir > 0 ? '' : 'alt'}" id="cTest" data-hint="${esc(coin)} · ${tfShort(tf)}">${dir > 0 ? tr('Test this trade', 'Tester ce trade') : tr('Test a trade', 'Tester un trade')}</button></div>
     <div class="held" id="cHeld" hidden></div>`;
   $('#cTest').onclick = testTrade;
   renderHeld();
@@ -159,7 +159,7 @@ function render(res) {
       return `<h3>${GROUP[g]}</h3><ul class="checks">${items
         .map(
           (c) =>
-            `<li><span class="ic ${c.ok ? 'up' : 'down'}" aria-hidden="true">${c.ok ? '✓' : '✗'}</span><div><span class="sr-only">${c.ok ? tr('Bullish:', 'Haussier :') : tr('Bearish:', 'Baissier :')}</span>${esc(c.text)}<div class="note b-only" style="margin:2px 0 0">${esc(
+            `<li><span class="ic ${c.ok ? 'up' : 'down'}" aria-hidden="true">${c.ok ? '✓' : '✗'}</span><div><span class="sr-only">${c.ok ? tr('Bullish:', 'Haussier :') : tr('Bearish:', 'Baissier :')}</span>${esc(c.text)}<div class="note b-only">${esc(
               c.why
             )}</div></div></li>`
         )
@@ -214,11 +214,11 @@ function render(res) {
   const volRatio = r.volAvg ? r.vol / r.volAvg : null;
 
   out.innerHTML = `
-    <div class="card hl">
+    <div class="card">
       <div class="verdict ${cls}">
         <div class="big ${v.dir > 0 ? 'up' : v.dir < 0 ? 'down' : 'warn'}">${v.label}</div>
-        <div style="flex:1;min-width:200px">${r.votes ? voteText(r) : tr(`<b>${r.score} of ${r.tot} checks are bullish</b> on ${esc(coin)} ${candlesWord}.`, `<b>${r.score} vérifications haussières sur ${r.tot}</b> pour ${esc(coin)}, ${candlesWord}.`)}
-          <div class="meter" aria-hidden="true" style="margin:6px 0">${r.votes ? VOTE_BARS.map((_, i) => `<b class="${i < r.votes[r.n - 1].count ? 'on' : ''}"></b>`).join('') : r.checks.map((c) => `<b class="${c.ok ? 'on' : 'off'}"></b>`).join('')}</div>
+        <div>${r.votes ? voteText(r) : tr(`<b>${r.score} of ${r.tot} checks are bullish</b> on ${esc(coin)} ${candlesWord}.`, `<b>${r.score} vérifications haussières sur ${r.tot}</b> pour ${esc(coin)}, ${candlesWord}.`)}
+          <div class="meter" aria-hidden="true">${r.votes ? VOTE_BARS.map((_, i) => `<b class="${i < r.votes[r.n - 1].count ? 'on' : ''}"></b>`).join('') : r.checks.map((c) => `<b class="${c.ok ? 'on' : 'off'}"></b>`).join('')}</div>
           <span class="note">${tr('This describes the trend. It is <b>not</b> a probability of profit.', 'Cela décrit la tendance. Ce n’est <b>pas</b> une probabilité de gain.')}</span></div>
       </div>
       ${v.reasons.length ? `<div class="info"><b>${tr('Why WAIT:', 'Pourquoi ATTENDRE :')}</b> ${v.reasons.map(esc).join(' ')}</div>` : ''}
@@ -243,7 +243,7 @@ function render(res) {
       <h3>${tr('All timeframes', 'Toutes les unités de temps')}</h3>
       <div class="tfgrid">${TF_LIST.map((t) => {
         const x = res[t];
-        return `<div class="${t === tf ? 'sel' : ''}"><button type="button" class="linkbtn" data-tf="${t}" style="text-decoration:none;color:inherit;width:100%"><b>${tfShort(t)}</b>${
+        return `<div class="${t === tf ? 'sel' : ''}"><button type="button" class="linkbtn" data-tf="${t}"><b>${tfShort(t)}</b>${
           x.insufficient ? `<span class="muted">${tr('n/a', 'n.d.')}</span>` : `${dirWord(x.rawDir)}<br><span class="muted">${x.score}/${x.tot}</span>`
         }</button></div>`;
       }).join('')}</div>
@@ -287,7 +287,7 @@ function render(res) {
       'macd',
       esc(macdRead)
     )}</div>
-      <div class="stat"><span class="k">${term('ema', tr('Moving averages (EMA)', 'Moyennes mobiles (EMA)'))}</span><span class="v" style="font-size:15px;font-weight:500">${emaRows}</span>${explain(
+      <div class="stat"><span class="k">${term('ema', tr('Moving averages (EMA)', 'Moyennes mobiles (EMA)'))}</span><span class="v lines">${emaRows}</span>${explain(
       'ema',
       tr(
         `Price is ${r.last > r.ema.e50 ? 'above' : 'below'} the medium-term average${isNum(r.ema.e200) ? ` and ${r.last > r.ema.e200 ? 'above' : 'below'} the long-term one` : ''}.`,
@@ -345,7 +345,7 @@ function levelsHtml(v, lv, r) {
         `After each closed candle, the stop moves up to the lowest price of the last ${TRAIL_BARS} candles. It never moves down. A big rise can keep running; a small one ends at the stop.`,
         `Après chaque bougie clôturée, le stop remonte au plus bas des ${TRAIL_BARS} dernières bougies. Il ne redescend jamais. Une forte hausse peut continuer ; une petite se termine au stop.`
       )}</p>
-      <div class="flex" style="margin-top:10px"><button class="btn" type="button" data-test>${tr('Test this trade', 'Tester ce trade')}</button>
+      <div class="flex"><button class="btn" type="button" data-test>${tr('Test this trade', 'Tester ce trade')}</button>
       <button class="btn ghost" type="button" data-go="risk" data-p-coin="${esc(coin)}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-trail="${lv.trail}">${tr('Risk calculator', 'Calculateur de risque')}</button></div>`;
   }
   if (v.dir < 0)
@@ -396,12 +396,12 @@ function drawChart(r) {
   ln(priceLineData(k, r.series.bb.upper), COLORS.bb, { lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: pf });
   ln(priceLineData(k, r.series.bb.lower), COLORS.bb, { lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: pf });
   const rs = ln(lineData(k, r.series.rsi), COLORS.ema20, { lastValueVisible: true, title: 'RSI', priceFormat: { type: 'price', precision: 1, minMove: 0.1 } }, 1);
-  rs.createPriceLine({ price: 70, color: '#f87171', lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: '70' });
-  rs.createPriceLine({ price: 30, color: '#34d399', lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: '30' });
+  rs.createPriceLine({ price: 70, color: COLORS.down, lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: '70' });
+  rs.createPriceLine({ price: 30, color: COLORS.up, lineStyle: LWC.LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: '30' });
   const m = r.series.macd;
   const mp = { type: 'price', precision: pf.precision + 1, minMove: pf.minMove / 10 };
   const hs = chart.addSeries(LWC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: mp }, 2);
-  hs.setData(k.map((x, i) => (m.hist[i] == null ? null : { time: toSec(x.t), value: toShown(m.hist[i]), color: m.hist[i] >= 0 ? 'rgba(52,211,153,.55)' : 'rgba(248,113,113,.55)' })).filter(Boolean));
+  hs.setData(k.map((x, i) => (m.hist[i] == null ? null : { time: toSec(x.t), value: toShown(m.hist[i]), color: m.hist[i] >= 0 ? COLORS.upSoft : COLORS.downSoft })).filter(Boolean));
   ln(priceLineData(k, m.line), COLORS.ema20, { lineWidth: 1, priceFormat: mp }, 2);
   ln(priceLineData(k, m.signal), COLORS.ema50, { lineWidth: 1, priceFormat: mp }, 2);
   const panes = chart.panes();
@@ -411,5 +411,5 @@ function drawChart(r) {
     panes[2].setStretchFactor(1);
   }
   const n = k.length;
-  chart.timeScale().setVisibleLogicalRange({ from: n - (innerWidth < 600 ? 70 : 140), to: n + 2 });
+  chart.timeScale().setVisibleLogicalRange({ from: n - (innerWidth < 610 ? 55 : 144), to: n + 2 });
 }

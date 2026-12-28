@@ -11,20 +11,20 @@ let root, chart = null;
 
 const dstr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const FREQ = { 7: tr('every week', 'chaque semaine'), 14: tr('every 2 weeks', 'toutes les 2 semaines'), 30: tr('every month', 'chaque mois') };
+const FREQ = { 7: tr('every week', 'chaque semaine'), 14: tr('every 2 weeks', 'toutes les 2 semaines'), 21: tr('every 3 weeks', 'toutes les 3 semaines'), 35: tr('every 5 weeks', 'toutes les 5 semaines') };
 
 export const whatif = {
   init(sec) {
     root = sec;
     const now = new Date(),
-      start = new Date(Date.now() - 90 * 864e5);
+      start = new Date(Date.now() - 89 * 864e5);
     $('.body', root).innerHTML = `
       <div class="card">
         <p class="sub">${tr(
           'Pick a past date and an amount. The simulator replays what really happened using Binance’s historical candles. It is a learning tool: the past does not repeat exactly.',
           'Choisissez une date passée et un montant. Le simulateur rejoue ce qui s’est réellement passé avec les bougies historiques de Binance. C’est un outil d’apprentissage : le passé ne se répète jamais exactement.'
         )}</p>
-        <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="lbl" style="padding:0">${tr('What do you want to test?', 'Que voulez-vous tester ?')}</legend>
+        <fieldset><legend class="lbl">${tr('What do you want to test?', 'Que voulez-vous tester ?')}</legend>
           <div class="seg" role="radiogroup"><label><input type="radio" name="wMode" value="one" checked><span>${tr('One trade', 'Un seul trade')}</span></label><label><input type="radio" name="wMode" value="dca"><span>${tr(
       'Regular buying (DCA)',
       'Achats réguliers (DCA)'
@@ -36,20 +36,17 @@ export const whatif = {
         <div class="row" id="wOne">
           <div><label for="wAmt">${tr(`Amount invested (${currency.symbol})`, `Montant investi (${currency.symbol})`)}</label><input id="wAmt" type="number" inputmode="decimal" min="1" step="any" value="${roundShown(1000)}"></div>
           <div><label for="wSl">${tr('Stop-loss (% below entry)', 'Stop-loss (% sous l’entrée)')}</label><input id="wSl" type="number" inputmode="decimal" min="0" max="99" step="0.5" placeholder="${tr('none', 'aucun')}" aria-describedby="wSl-h"><div class="hint" id="wSl-h">${tr(
-      'Optional, e.g. 10',
-      'Facultatif, par ex. 10'
+      'Optional, e.g. 8',
+      'Facultatif, par ex. 8'
     )}</div></div>
           <div><label for="wTp">${tr('Take-profit (% above entry)', 'Take-profit (% au-dessus de l’entrée)')}</label><input id="wTp" type="number" inputmode="decimal" min="0" step="0.5" placeholder="${tr('none', 'aucun')}" aria-describedby="wTp-h"><div class="hint" id="wTp-h">${tr(
-      'Optional, e.g. 20',
-      'Facultatif, par ex. 20'
+      'Optional, e.g. 21',
+      'Facultatif, par ex. 21'
     )}</div></div>
         </div>
         <div class="row" id="wDca" hidden>
           <div><label for="wEach">${tr(`Amount per buy (${currency.symbol})`, `Montant par achat (${currency.symbol})`)}</label><input id="wEach" type="number" inputmode="decimal" min="1" step="any" value="${roundShown(50)}"></div>
-          <div><label for="wFreq">${tr('How often', 'Fréquence')}</label><select id="wFreq"><option value="7">${tr('Every week', 'Chaque semaine')}</option><option value="14">${tr('Every 2 weeks', 'Toutes les 2 semaines')}</option><option value="30">${tr(
-      'Every month (30 days)',
-      'Chaque mois (30 jours)'
-    )}</option></select></div>
+          <div><label for="wFreq">${tr('How often', 'Fréquence')}</label><select id="wFreq"><option value="7">${tr('Every week', 'Chaque semaine')}</option><option value="14">${tr('Every 2 weeks', 'Toutes les 2 semaines')}</option><option value="21">${tr('Every 3 weeks', 'Toutes les 3 semaines')}</option><option value="35">${tr('Every 5 weeks', 'Toutes les 5 semaines')}</option></select></div>
         </div>
         <div class="flex"><button class="btn" type="button" id="wGo"></button>
           <span class="note">${tr('Presets:', 'Raccourcis :')}</span>
@@ -65,8 +62,8 @@ export const whatif = {
           `L’entrée se fait au <b>prix d’ouverture de la première bougie</b> à partir de votre date de début. ${fmtNum(FEE * 100, 1)} % de frais sont comptés à chaque achat et vente.`
         )}</li>
         <li>${tr(
-          'Candle size is chosen automatically: 15-minute candles for up to 3 days, 1-hour up to 40 days, 4-hour up to 160 days, daily beyond.',
-          'La taille des bougies est choisie automatiquement : 15 minutes jusqu’à 3 jours, 1 heure jusqu’à 40 jours, 4 heures jusqu’à 160 jours, journalières au-delà.'
+          'Candle size is chosen automatically: 15-minute candles for up to 3 days, 1-hour up to 34 days, 4-hour up to 144 days, daily beyond.',
+          'La taille des bougies est choisie automatiquement : 15 minutes jusqu’à 3 jours, 1 heure jusqu’à 34 jours, 4 heures jusqu’à 144 jours, journalières au-delà.'
         )}</li>
         <li>${tr(
           'A stop-loss sells when a candle’s low touches it (or at the open if price gapped below). Same for the take-profit with the high. If both are touched in one candle, the stop is assumed first (cautious).',
@@ -109,8 +106,8 @@ const warnCard = (m) => `<div class="card"><p class="warn">${m}</p></div>`;
 
 function pickInterval(span) {
   if (span <= 3 * 864e5) return '15m';
-  if (span <= 40 * 864e5) return '1h';
-  if (span <= 160 * 864e5) return '4h';
+  if (span <= 34 * 864e5) return '1h';
+  if (span <= 144 * 864e5) return '4h';
   return '1d';
 }
 
@@ -234,7 +231,7 @@ function renderOne(coin, iv, k, start, end, fetched, lateStart) {
   }
 
   $('#wOut').innerHTML = `
-    <div class="card hl"><h2>${tr('Result', 'Résultat')}</h2>
+    <div class="card"><h2>${tr('Result', 'Résultat')}</h2>
       ${
         lateStart
           ? `<p class="warn">${tr(
@@ -253,11 +250,11 @@ function renderOne(coin, iv, k, start, end, fetched, lateStart) {
         <div class="stat plain"><span class="k">${term('drawdown', tr('Deepest drop from a high', 'Plus forte baisse depuis un sommet'))}</span><span class="v down">${fmtPct(-hold.maxDD * 100, 1)}</span><span class="w">${tr('while holding', 'en gardant')}</span></div>
         <div class="stat plain"><span class="k">${tr('Time in the market', 'Durée sur le marché')}</span><span class="v">${tr(`${days} day${days > 1 ? 's' : ''}`, `${days} jour${days > 1 ? 's' : ''}`)}</span><span class="w">${tr(`${c} now ${usd(hold.endPrice)}`, `${c} actuellement à ${usd(hold.endPrice)}`)}</span></div>
       </div>
-      <div class="info" style="margin-top:12px">${story.map((s) => `<p style="margin:0 0 6px">${s}</p>`).join('')}</div>
+      <div class="info">${story.map((s) => `<p>${s}</p>`).join('')}</div>
       <div class="chartbox sm" id="wChart" role="img" aria-label="${tr(`Value of the ${c} position over time`, `Valeur de la position ${c} dans le temps`)}"></div>
       <div class="legend"><span><i style="border-color:${COLORS.ema20}"></i>${tr('Value if held', 'Valeur en gardant')}</span>${
         rules ? `<span><i class="dash" style="border-color:${COLORS.ema50}"></i>${tr('Value with your stop / target', 'Valeur avec votre stop / objectif')}</span>` : ''
-      }<span><i class="dot" style="border-color:#8f88a8"></i>${tr('Amount invested', 'Montant investi')}</span></div>
+      }<span><i class="dot" style="border-color:${COLORS.bb}"></i>${tr('Amount invested', 'Montant investi')}</span></div>
       ${srcLine('binance', fetched, tr(`${c}/USDT ${iv} candles · ${k.length} candles from ${fmtDate(k[0].t)} to ${fmtDate(lastK.t)}`, `bougies ${c}/USDT ${tfShort(iv)} · ${k.length} bougies du ${fmtDate(k[0].t)} au ${fmtDate(lastK.t)}`))}
       ${pastRateNote()}
       ${explainText(
@@ -311,7 +308,7 @@ function renderDca(coin, iv, k, start, end, fetched, lateStart) {
   }
   const c = esc(coin);
   $('#wOut').innerHTML = `
-    <div class="card hl"><h2>${tr(`Result: buying ${fmtUsd(each, 0)} of ${c} ${FREQ[freqDays]}`, `Résultat : acheter ${fmtUsd(each, 0)} de ${c} ${FREQ[freqDays]}`)}</h2>
+    <div class="card"><h2>${tr(`Result: buying ${fmtUsd(each, 0)} of ${c} ${FREQ[freqDays]}`, `Résultat : acheter ${fmtUsd(each, 0)} de ${c} ${FREQ[freqDays]}`)}</h2>
       ${lateStart ? `<p class="warn">${tr(`Binance’s ${c}/USDT history starts on ${fmtDate(k[0].t)}, so the plan starts there.`, `L’historique Binance de ${c}/USDT commence le ${fmtDate(k[0].t)} ; le plan commence donc là.`)}</p>` : ''}
       <div class="grid stats">
         <div class="stat plain"><span class="k">${tr('Total invested', 'Total investi')}</span><span class="v">${fmtUsd(invested, 0)}</span><span class="w">${tr(`${buys} buys`, `${buys} achats`)}</span></div>
@@ -319,7 +316,7 @@ function renderDca(coin, iv, k, start, end, fetched, lateStart) {
         <div class="stat plain"><span class="k">${tr('Your average buy price', 'Votre prix d’achat moyen')}</span><span class="v">${usd(avgPrice)}</span><span class="w">${tr(`vs ${usd(lastK.c)} at the end`, `vs ${usd(lastK.c)} à la fin`)}</span></div>
         <div class="stat plain"><span class="k">${tr('Same total, all on day one', 'Même total, tout le premier jour')}</span><span class="v ${lump >= invested ? 'up' : 'down'}">${fmtUsd(lump)}</span><span class="w">${chgHtml(((lump - invested) / invested) * 100, 1)}</span></div>
       </div>
-      <div class="info" style="margin-top:12px"><p style="margin:0 0 6px">${
+      <div class="info"><p>${
         final >= lump
           ? tr(
               `In this period, buying regularly did <b class="up">${fmtUsd(final - lump)}</b> better than putting everything in on day one, because you bought some coins at lower prices.`,
@@ -331,14 +328,14 @@ function renderDca(coin, iv, k, start, end, fetched, lateStart) {
             )
       }</p>${
         worst.t
-          ? `<p style="margin:0">${tr(
+          ? `<p>${tr(
               `The worst moment was ${fmtDate(worst.t)}, when the plan was ${fmtPct(worst.gap * 100, 1)} below what you had put in.`,
               `Le pire moment a été le ${fmtDate(worst.t)}, quand le plan était ${fmtPct(worst.gap * 100, 1)} en dessous de ce que vous aviez investi.`
             )}</p>`
           : ''
       }</div>
       <div class="chartbox sm" id="wChart" role="img" aria-label="${tr(`Value of regular ${c} purchases versus amount invested`, `Valeur des achats réguliers de ${c} comparée au montant investi`)}"></div>
-      <div class="legend"><span><i style="border-color:${COLORS.ema20}"></i>${tr('Value of your coins', 'Valeur de vos cryptos')}</span><span><i class="dot" style="border-color:#8f88a8"></i>${tr('Total invested so far', 'Total investi jusque-là')}</span></div>
+      <div class="legend"><span><i style="border-color:${COLORS.ema20}"></i>${tr('Value of your coins', 'Valeur de vos cryptos')}</span><span><i class="dot" style="border-color:${COLORS.bb}"></i>${tr('Total invested so far', 'Total investi jusque-là')}</span></div>
       ${srcLine('binance', fetched, tr(`${c}/USDT ${iv} candles · ${k.length} candles`, `bougies ${c}/USDT ${tfShort(iv)} · ${k.length} bougies`))}
       ${pastRateNote()}
       ${explain('dca')}
@@ -355,13 +352,13 @@ function drawPath(path, alt, invested, markers) {
   chart = makeChart($('#wChart'), { timeScale: { timeVisible: true } });
   const money = { type: 'custom', formatter: (v) => fmtShown(v, v < 100 ? 2 : 0), minMove: 0.01 };
   const shown = (points) => points.map((p) => ({ time: p.time, value: toShown(p.value) }));
-  const s = chart.addSeries(LWC.AreaSeries, { lineColor: COLORS.ema20, topColor: 'rgba(152,135,239,.28)', bottomColor: 'rgba(152,135,239,.02)', lineWidth: 2, priceFormat: money, priceLineVisible: false });
+  const s = chart.addSeries(LWC.AreaSeries, { lineColor: COLORS.ema20, topColor: 'rgba(89, 144, 233, 0.34)', bottomColor: 'rgba(89, 144, 233, 0.02)', lineWidth: 2, priceFormat: money, priceLineVisible: false });
   s.setData(shown(path));
   if (alt) {
     const a = chart.addSeries(LWC.LineSeries, { color: COLORS.ema50, lineWidth: 2, lineStyle: LWC.LineStyle.Dashed, priceFormat: money, priceLineVisible: false });
     a.setData(shown(alt));
   }
-  const inv = chart.addSeries(LWC.LineSeries, { color: '#8f88a8', lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: money, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  const inv = chart.addSeries(LWC.LineSeries, { color: COLORS.bb, lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, priceFormat: money, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
   inv.setData(shown(Array.isArray(invested) ? invested : path.map((p) => ({ time: p.time, value: invested }))));
   if (markers.length) LWC.createSeriesMarkers(s, markers);
   chart.timeScale().fitContent();

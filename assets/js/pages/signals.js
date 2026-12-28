@@ -5,11 +5,14 @@ import { analyzeCandles, verdict, levels, trackRecord, testNote, usesVote, barsF
 import { onAccount, refreshPrices, candleStart } from '../account.js';
 import { openTicket } from '../ticket.js';
 import { mountPaper, renderPaper, showTrade, heldHtml } from './paper.js';
+import { coinIcon } from '../coins.js';
 import { sample } from '../currency.js';
 import { tr, tfShort, LOCALE } from '../i18n.js';
 
 const WRAPPED = new Set(['WBTC', 'WBETH', 'BETH', 'BTCB']);
 const THIN = 10e6;
+const SCAN_SIZES = [34, 55, 89];
+const SCAN_DEFAULT = 55;
 const DAILY_CLOSE = new Date(new Date().setUTCHours(0, 0, 0, 0)).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const W_BUY = tr('BUY', 'ACHETER'),
   W_SELL = tr('SELL', 'VENDRE'),
@@ -31,12 +34,9 @@ export const signals = {
           '<b>Read this first.</b> These are explicit outputs of fixed rules, not advice and not predictions. No person, rule or AI can know whether a coin will go up. Each coin shows how these rules <i>actually did</i> on its own history, so you can judge them yourself. Never buy without a stop-loss, and never risk more than 1–2% of your account on one trade.',
           '<b>À lire d’abord.</b> Ce sont les résultats explicites de règles fixes, ni des conseils ni des prédictions. Aucune personne, aucune règle, aucune IA ne peut savoir si une crypto va monter. Chaque crypto montre comment ces règles se sont <i>réellement comportées</i> sur son propre historique, pour que vous puissiez en juger vous-même. N’achetez jamais sans stop-loss, et ne risquez jamais plus de 1–2 % de votre compte sur un seul trade.'
         )}</div>
-        <div class="row" style="margin-top:12px">
+        <div class="row">
           <div>${tfSeg('sTf', '1d', ['4h', '1d', '1w'], tr('Signal timeframe', 'Unité de temps des signaux'))}</div>
-          <div><label for="sN">${tr('Coins to scan', 'Cryptos à analyser')}</label><select id="sN"><option value="30">${tr('Top 30 by volume', 'Top 30 par volume')}</option><option value="50" selected>${tr('Top 50 by volume', 'Top 50 par volume')}</option><option value="100">${tr(
-      'Top 100 by volume',
-      'Top 100 par volume'
-    )}</option></select></div>
+          <div><label for="sN">${tr('Coins to scan', 'Cryptos à analyser')}</label><select id="sN">${SCAN_SIZES.map((n) => `<option value="${n}"${n === SCAN_DEFAULT ? ' selected' : ''}>${tr(`Top ${n} by volume`, `Top ${n} par volume`)}</option>`).join('')}</select></div>
           <div class="end"><button class="btn" type="button" id="sGo">${tr('Scan now', 'Analyser maintenant')}</button></div>
         </div>
         <div id="sProg" aria-live="polite"></div>
@@ -84,7 +84,7 @@ export const signals = {
       <div id="vJournal" hidden></div>`;
     mountPaper({ bar: $('#sBar'), trades: $('#sTrades'), journal: $('#vJournal') });
     onAccount(renderHeld);
-    setInterval(() => !root.hidden && outdated() && run(), 60e3);
+    setInterval(() => !root.hidden && outdated() && run(), 55e3);
     $('#sGo').onclick = run;
     root.addEventListener('click', (e) => {
       const f = e.target.closest('[data-filter]');
@@ -205,7 +205,7 @@ async function run() {
     const rows = [],
       failed = [];
     let done = 0;
-    await pool(coins, 6, async (cn) => {
+    await pool(coins, 5, async (cn) => {
       try {
         const [k, kh] = await Promise.all([getKlines(cn.base, tf, { limit: barsFor(cn.base, tf) }), hi ? getKlines(cn.base, hi, { limit: 300 }) : Promise.resolve(null)]);
         const r = analyzeCandles(k, tf, cn.base);
@@ -279,11 +279,11 @@ function majorCard({ coin, r, h, v, lv, live }) {
     ? esc(v.reasons[0])
     : tr(`<b>What the rule says: stay in cash.</b> If you hold ${a}, it says sell.`, `<b>Ce que dit la règle : rester en argent.</b> Si vous détenez ${a}, elle dit de vendre.`);
   return `<article class="sigcard ${buy ? 'buy' : ''}">
-    <div class="flex" style="gap:8px">${badge(v.dir)}<h3 style="margin:0"><a href="#/chart?coin=${a}&tf=1d" style="color:inherit">${a}</a></h3><span class="spacer"></span><span class="tnum"><b>${usd(live.c)}</b> ${chgHtml(coin.chg, 1)}</span></div>
-    <div class="meter" aria-hidden="true" style="margin:8px 0 4px">${VOTE_BARS.map((_, i) => `<b class="${i < vote.count ? 'on' : ''}"></b>`).join('')}</div>
-    <p class="note" style="margin:0 0 6px">${voteCount(r)}</p>
+    <div class="flex">${badge(v.dir)}<h3><a href="#/chart?coin=${a}&tf=1d">${coinIcon(coin.base)}${a}</a></h3><span class="spacer"></span><span class="tnum"><b>${usd(live.c)}</b> ${chgHtml(coin.chg, 1)}</span></div>
+    <div class="meter" aria-hidden="true">${VOTE_BARS.map((_, i) => `<b class="${i < vote.count ? 'on' : ''}"></b>`).join('')}</div>
+    <p class="note">${voteCount(r)}</p>
     <p class="plan">${plan}</p>
-    <p class="note" style="margin:0 0 8px"><b>${tr(`Track record on ${a} (1d):`, `Historique sur ${a} (1j) :`)}</b> ${recText(trackRecord(r, h, 1), 1, true)}</p>
+    <p class="note"><b>${tr(`Track record on ${a} (1d):`, `Historique sur ${a} (1j) :`)}</b> ${recText(trackRecord(r, h, 1), 1, true)}</p>
     <div class="held" data-held="${a}" data-dir="${vote.on ? 1 : -1}" hidden></div>
     <div class="flex">${buy ? `<button class="btn" type="button" data-trade="${a}">${tr('Test this trade', 'Tester ce trade')}</button>` : ''}<button class="btn ghost sm" type="button" data-go="analysis" data-p-coin="${a}" data-p-tf="1d">${tr('See why', 'Voir les raisons')}</button>${
     buy ? `<button class="btn ghost sm" type="button" data-go="risk" data-p-coin="${a}" data-p-en="${lv.entry}" data-p-sl="${lv.stop}" data-p-trail="${lv.trail}">${tr('Risk calculator', 'Calculateur de risque')}</button>` : ''
@@ -302,8 +302,8 @@ function card(x) {
           `<b>What the rules say: BUY ${a}</b> near ${usd(lv.entry)}, with a stop-loss at <b class="down">${usd(lv.stop)}</b> (${fmtPct(-stopPct, 1)}). No fixed target: the stop follows the rise.`,
           `<b>Ce que disent les règles : ACHETER ${a}</b> vers ${usd(lv.entry)}, avec un stop-loss à <b class="down">${usd(lv.stop)}</b> (${fmtPct(-stopPct, 1)}). Pas d’objectif fixe : le stop suit la hausse.`
         )}</p>${
-          stopPct > 10
-            ? `<p class="warn" style="font-size:13px;margin:0 0 6px">${tr(
+          stopPct > 8
+            ? `<p class="warn">${tr(
                 `⚠ The stop is ${fmtNum(stopPct, 0)}% away (2.5 × ATR). To keep a 1% account risk, the position would be only about ${fmtNum(100 / stopPct, 0)}% of your account.`,
                 `⚠ Le stop est à ${fmtNum(stopPct, 0)} % (2,5 × ATR). Pour garder un risque de 1 % du compte, la position ne représenterait qu’environ ${fmtNum(100 / stopPct, 0)} % de votre compte.`
               )}</p>`
@@ -314,14 +314,14 @@ function card(x) {
           `<b>Ce que disent les règles : VENDRE ${a}</b>. Si vous en détenez, vendez ou allégez ; sinon, n’achetez pas. Le signal de vente est faux si le prix remonte au-dessus de <b>${usd(lv.invalid)}</b>.`
         )}</p>`;
   return `<article class="sigcard ${v.dir > 0 ? 'buy' : 'sell'}">
-    <div class="flex" style="gap:8px">${badge(v.dir)}<h3 style="margin:0"><a href="#/chart?coin=${a}&tf=${r.tf}" style="color:inherit">${a}</a></h3><span class="spacer"></span><span class="tnum"><b>${usd(live.c)}</b> ${chgHtml(coin.chg, 1)}</span></div>
-    <div class="meter" aria-hidden="true" style="margin:8px 0 4px">${r.checks.map((c) => `<b class="${c.ok ? 'on' : 'off'}"></b>`).join('')}</div>
-    <p class="note" style="margin:0 0 6px">${tr(
+    <div class="flex">${badge(v.dir)}<h3><a href="#/chart?coin=${a}&tf=${r.tf}">${coinIcon(coin.base)}${a}</a></h3><span class="spacer"></span><span class="tnum"><b>${usd(live.c)}</b> ${chgHtml(coin.chg, 1)}</span></div>
+    <div class="meter" aria-hidden="true">${r.checks.map((c) => `<b class="${c.ok ? 'on' : 'off'}"></b>`).join('')}</div>
+    <p class="note">${tr(
       `${r.score} of ${r.tot} ${TF[r.tf].per} checks bullish · bigger trend (${x.h ? x.h.tf : 'n/a'}): ${hiTxt} · RSI ${fmtNum(r.rsi, 0)}`,
       `${r.score} vérifications haussières sur ${r.tot} (${tfShort(r.tf)}) · tendance supérieure (${x.h ? tfShort(x.h.tf) : 'n.d.'}) : ${hiTxt} · RSI ${fmtNum(r.rsi, 0)}`
     )}</p>
     ${plan}
-    <p class="note" style="margin:0 0 8px"><b>${tr(`Track record on ${a} (${r.tf}):`, `Historique sur ${a} (${tfShort(r.tf)}) :`)}</b> ${recText(rec, v.dir)}</p>
+    <p class="note"><b>${tr(`Track record on ${a} (${r.tf}):`, `Historique sur ${a} (${tfShort(r.tf)}) :`)}</b> ${recText(rec, v.dir)}</p>
     ${flags(x) ? `<div class="chips">${flags(x)}</div>` : ''}
     <div class="held" data-held="${a}" data-dir="${v.dir}" hidden></div>
     <div class="flex">${
@@ -344,16 +344,16 @@ function render() {
   const waits = ok.filter((x) => !x.v.dir);
   const share = ok.length ? allBuys.length / ok.length : 0;
   $('#sOut').innerHTML = `
-    <div class="grid stats scan-stats" style="margin-bottom:14px">
+    <div class="grid stats">
       <div class="stat"><span class="k">${tr('BUY signals', 'Signaux ACHETER')}</span><span class="v up">${allBuys.length}</span><span class="w">${tr(`of ${ok.length} coins scanned`, `sur ${ok.length} cryptos analysées`)}</span></div>
       <div class="stat"><span class="k">${tr('SELL signals', 'Signaux VENDRE')}</span><span class="v down">${sells.length}</span><span class="w">${tr(`of ${ok.length}`, `sur ${ok.length}`)}</span></div>
       <div class="stat"><span class="k">${W_WAIT}</span><span class="v warn">${waits.length}</span><span class="w">${tr('no clear setup', 'pas de configuration claire')}</span></div>
       <div class="stat"><span class="k">${tr('Share of coins with a BUY signal', 'Part des cryptos avec un signal ACHETER')}</span><span class="v">${ok.length ? fmtPct(share * 100, 0, false) : '—'}</span><span class="w">${
     !ok.length
       ? ''
-      : share >= 0.3
+      : share >= 0.34
       ? tr('broad strength across the market', 'force généralisée sur le marché')
-      : sells.length / ok.length >= 0.3
+      : sells.length / ok.length >= 0.34
       ? tr('broad weakness: be careful buying anything', 'faiblesse généralisée : prudence avant d’acheter quoi que ce soit')
       : tr('few clear setups: mostly a waiting market', 'peu de configurations claires : surtout un marché d’attente')
   }</span></div>
@@ -371,7 +371,7 @@ function render() {
           )}</p>`
         : ''
     }
-    ${majors.length ? `<div class="card hl"><h2>${tr('BTC and ETH: the best-supported rule', 'BTC et ETH : la règle la mieux établie')}</h2>
+    ${majors.length ? `<div class="card"><h2>${tr('BTC and ETH: the best-supported rule', 'BTC et ETH : la règle la mieux établie')}</h2>
       <div class="sigs">${majors.map(majorCard).join('')}</div></div>` : ''}
     <div class="card"><h2 class="up">${majors.length ? tr(`Other BUY signals (${buys.length})`, `Autres signaux ACHETER (${buys.length})`) : tr(`BUY signals (${buys.length})`, `Signaux ACHETER (${buys.length})`)}</h2>
       <p class="warn">⚠ ${testNote(s.tf)}</p>
@@ -388,15 +388,15 @@ function render() {
       ${sells.length ? `<div class="sigs">${sells.map(card).join('')}</div>` : `<p>${tr('No coin passes all the SELL rules right now.', 'Aucune crypto ne passe toutes les règles VENDRE en ce moment.')}</p>`}
     </div>
     <div class="card"><h2>${tr('All scanned coins', 'Toutes les cryptos analysées')}</h2>
-      <div class="flex" style="margin-bottom:8px"><div class="seg" role="group" aria-label="${tr('Filter by signal', 'Filtrer par signal')}">${['all', 'buy', 'sell', 'wait']
+      <div class="toolbar"><div class="seg" role="group" aria-label="${tr('Filter by signal', 'Filtrer par signal')}">${['all', 'buy', 'sell', 'wait']
         .map((f) => `<button type="button" class="chip" data-filter="${f}" aria-pressed="${filter === f}">${{ all: tr('All', 'Tous'), buy: W_BUY, sell: W_SELL, wait: W_WAIT }[f]}</button>`)
-        .join('')}</div><span class="spacer"></span><div style="flex:0 1 200px"><label for="sQ" class="sr-only">${tr('Find a coin', 'Trouver une crypto')}</label><input id="sQ" type="search" placeholder="${tr('Find a coin', 'Trouver une crypto')}" value="${esc(
+        .join('')}</div><span class="spacer"></span><div><label for="sQ" class="sr-only">${tr('Find a coin', 'Trouver une crypto')}</label><input id="sQ" type="search" placeholder="${tr('Find a coin', 'Trouver une crypto')}" value="${esc(
     q
   )}" autocomplete="off"></div></div>
       <div class="tw" role="region" aria-label="${tr('All scanned coins', 'Toutes les cryptos analysées')}" tabindex="0"><table><thead><tr><th>${tr('Coin', 'Crypto')}</th><th>${tr('Signal', 'Signal')}</th><th><span class="sr-only">${tr('Test trade', 'Test trade')}</span></th><th>${tr('Checks', 'Vérif.')}</th><th>${tr(
     'Price',
     'Prix'
-  )}</th><th>24h</th><th>RSI</th><th>${tr('Volatility', 'Volatilité')}</th><th>${tr('24h volume', 'Volume 24h')}</th><th>${tr('Why', 'Pourquoi')}</th></tr></thead><tbody id="sBody"></tbody></table></div>
+  )}</th><th>24h</th><th>RSI</th><th>${tr('Volatility', 'Volatilité')}</th><th>${tr('24h volume', 'Volume 24h')}</th><th class="wrap">${tr('Why', 'Pourquoi')}</th></tr></thead><tbody id="sBody"></tbody></table></div>
     </div>`;
   renderTable();
   renderHeld();
@@ -419,11 +419,11 @@ function renderTable() {
                 : tr('Breakout above the last 20 candles, and the bigger trend is up.', 'Cassure au-dessus des 20 dernières bougies, et tendance de fond haussière.')
               : tr('Most checks point down, and the bigger trend is not up.', 'La plupart des vérifications pointent vers le bas, et la tendance de fond n’est pas haussière.')
             : x.v.reasons[0] || '';
-          return `<tr><td><a class="coin" href="#/analysis?coin=${esc(x.coin.base)}&tf=${scan.tf}" style="color:inherit;text-decoration:none"><i aria-hidden="true">${esc(x.coin.base.slice(0, 4))}</i>${esc(x.coin.base)}</a></td><td>${badge(x.v.dir)}</td><td><button class="btn ghost sm" type="button" data-trade="${esc(x.coin.base)}" aria-label="${tr(`Test a trade on ${esc(x.coin.base)}`, `Tester un trade sur ${esc(x.coin.base)}`)}">${tr('Test', 'Tester')}</button></td><td>${x.r.score}/${
+          return `<tr><td><a class="coin" href="#/analysis?coin=${esc(x.coin.base)}&tf=${scan.tf}">${coinIcon(x.coin.base)}${esc(x.coin.base)}</a></td><td>${badge(x.v.dir)}</td><td><button class="btn ghost sm" type="button" data-trade="${esc(x.coin.base)}" aria-label="${tr(`Test a trade on ${esc(x.coin.base)}`, `Tester un trade sur ${esc(x.coin.base)}`)}">${tr('Test', 'Tester')}</button></td><td>${x.r.score}/${
             x.r.tot
           }</td><td>${fmtPrice(x.live.c)}</td><td>${chgHtml(x.coin.chg, 1)}</td><td>${fmtNum(x.r.rsi, 0)}</td><td class="${x.r.atrPct > HIGH_VOL[x.r.tf] ? 'warn' : ''}">${fmtPct(x.r.atrPct, 1, false)}</td><td>${fmtBig(x.coin.qv).short}${
             x.coin.qv < THIN ? ` <span class="warn" title="${tr('thin trading', 'peu d’échanges')}">⚠</span>` : ''
-          }</td><td class="wrap" style="min-width:240px">${esc(why)}</td></tr>`;
+          }</td><td class="wrap">${esc(why)}</td></tr>`;
         })
         .join('')
     : `<tr><td colspan="10">${tr('No coin matches.', 'Aucune crypto ne correspond.')}</td></tr>`;

@@ -90,7 +90,7 @@ export async function buy({ sym, amt, sl = 0, tp = 0, trail = '', note = '', emo
 
 const isBehind = (p) => !!(p.sl || p.tp) && Date.now() - p.lastCheck >= AWAY;
 const assertChecked = (p) => {
-  if (isBehind(p)) throw new Error(tr('This trade is still being checked for the time you were away. Try again in 30 seconds.', 'Ce trade est encore en cours de vérification pour la durée de votre absence. Réessayez dans 30 secondes.'));
+  if (isBehind(p)) throw new Error(tr('This trade is still being checked for the time you were away. Try again in 34 seconds.', 'Ce trade est encore en cours de vérification pour la durée de votre absence. Réessayez dans 34 secondes.'));
 };
 
 async function salePrice(sym) {
@@ -170,7 +170,7 @@ export function startAccountWatch() {
     refreshAgain();
   });
   refreshPrices();
-  setInterval(refreshPrices, 30000);
+  setInterval(refreshPrices, 34000);
 }
 
 const MONDAY = 4 * TF['1d'].ms;

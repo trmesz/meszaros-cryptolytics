@@ -1,14 +1,15 @@
 import { $, esc, fmtNum, fmtDate } from '../util.js';
+import { bindBars, onWidth } from '../bars.js';
 import { getFearGreed, srcLine, errorBox } from '../data.js';
 import { explainText, term } from '../ui.js';
 import { tr, LOCALE } from '../i18n.js';
 
 export const ZONES = [
-  { max: 24, id: 'xfear', name: tr('Extreme fear', 'Peur extrême'), color: '#eb6263' },
-  { max: 46, id: 'fear', name: tr('Fear', 'Peur'), color: '#f18a59' },
-  { max: 54, id: 'neutral', name: tr('Neutral', 'Neutre'), color: '#9a93b0' },
-  { max: 75, id: 'greed', name: tr('Greed', 'Avidité'), color: '#8fcf6a' },
-  { max: 100, id: 'xgreed', name: tr('Extreme greed', 'Avidité extrême'), color: '#1fbf4a' },
+  { max: 24, id: 'xfear', name: tr('Extreme fear', 'Peur extrême'), color: 'rgb(233, 89, 89)' },
+  { max: 46, id: 'fear', name: tr('Fear', 'Peur'), color: 'rgb(233, 144, 89)' },
+  { max: 54, id: 'neutral', name: tr('Neutral', 'Neutre'), color: 'rgb(144, 144, 144)' },
+  { max: 75, id: 'greed', name: tr('Greed', 'Avidité'), color: 'rgb(144, 233, 89)' },
+  { max: 100, id: 'xgreed', name: tr('Extreme greed', 'Avidité extrême'), color: 'rgb(55, 233, 89)' },
 ];
 
 const LABELS_FR = { 'Extreme Fear': 'Peur extrême', Fear: 'Peur', Neutral: 'Neutre', Greed: 'Avidité', 'Extreme Greed': 'Avidité extrême' };
@@ -57,12 +58,17 @@ const ADVICE = {
   },
 };
 
+const DAYS = 34;
+const HALF_WIDTH = 233;
+const RADIUS = 144;
+const BAND = 34;
+
 export function fngZone(v) {
   const z = ZONES.find((x) => v <= x.max) || ZONES[ZONES.length - 1];
   return { ...z, ...ADVICE[z.id] };
 }
 
-let root, data = null, err = '', timer, sel = -1;
+let root, data = null, err = '', timer;
 
 export const feargreed = {
   init(sec) {
@@ -119,7 +125,7 @@ export const feargreed = {
   show() {
     load();
     clearInterval(timer);
-    timer = setInterval(load, 10 * 60e3);
+    timer = setInterval(load, 13 * 60e3);
   },
   hide() {
     clearInterval(timer);
@@ -128,7 +134,7 @@ export const feargreed = {
 
 async function load() {
   try {
-    data = await getFearGreed(31);
+    data = await getFearGreed(DAYS);
     err = '';
   } catch (e) {
     err = e.message;
@@ -136,38 +142,25 @@ async function load() {
   render();
 }
 
-export function gaugeSvg(v, { label = '', size = 'full' } = {}) {
-  const cx = 200,
-    cy = 200,
-    r = 160,
-    w = 34;
-  const ang = (x) => Math.PI - (x / 100) * Math.PI;
-  const pt = (x, rr) => [cx + rr * Math.cos(ang(x)), cy - rr * Math.sin(ang(x))];
-  let arcs = '',
-    lo = 0;
-  for (const z of ZONES) {
-    const a = pt(lo + 0.6, r),
-      b = pt(z.max - 0.6 + (z.max === 100 ? 0.6 : 0), r);
-    arcs += `<path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)} A${r} ${r} 0 0 1 ${b[0].toFixed(1)} ${b[1].toFixed(1)}" stroke="${z.color}" stroke-width="${w}" fill="none" opacity="${
-      v != null && v >= lo && v <= z.max ? 1 : 0.45
-    }"/>`;
-    lo = z.max + 1;
-  }
-  let ticks = '';
-  for (const t of [0, 25, 50, 75, 100]) {
-    const [x, y] = pt(t, r - w / 2 - 14);
-    ticks += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" fill="#a99fc2" font-size="13" text-anchor="middle">${t}</text>`;
-  }
-  const z = v != null ? fngZone(v) : null;
-  const rot = v != null ? -90 + v * 1.8 : -90;
-  const aria = label || (v != null ? tr(`Fear and Greed gauge at ${v} out of 100: ${z.name}`, `Jauge Fear & Greed à ${v} sur 100 : ${z.name}`) : tr('Fear and Greed gauge, no data', 'Jauge Fear & Greed, pas de données'));
-  return `<svg class="gauge" viewBox="0 0 400 ${size === 'mini' ? 215 : 262}" role="img" aria-label="${esc(aria)}">
+export function gaugeSvg(v) {
+  const angle = (x) => Math.PI * (1 - x / 100);
+  const point = (x, distance) => `${(distance * Math.cos(angle(x))).toFixed(1)} ${(-distance * Math.sin(angle(x))).toFixed(1)}`;
+  const zone = fngZone(v);
+  const arcs = ZONES.map((z, i) => {
+    const from = i ? ZONES[i - 1].max + 1 : 0;
+    return `<path d="M${point(from, RADIUS)} A${RADIUS} ${RADIUS} 0 0 1 ${point(z.max, RADIUS)}" stroke="${z.color}" stroke-width="${BAND}" fill="none" opacity="${z.id === zone.id ? 1 : 0.34}"/>`;
+  }).join('');
+  const ticks = [0, 50, 100]
+    .map((t) => {
+      const [x, y] = point(t, RADIUS + BAND).split(' ');
+      return `<text x="${x}" y="${y}" fill="rgb(144, 144, 144)" font-size="13" text-anchor="middle">${t}</text>`;
+    })
+    .join('');
+  return `<svg class="gauge" viewBox="${-HALF_WIDTH} ${-HALF_WIDTH} ${HALF_WIDTH * 2} ${HALF_WIDTH + 89}" role="img" aria-label="${esc(tr(`Fear and Greed gauge at ${v} out of 100: ${zone.name}`, `Jauge Fear & Greed à ${v} sur 100 : ${zone.name}`))}">
     ${arcs}${ticks}
-    <g class="needle" style="transform:rotate(${rot}deg)">
-      <path d="M${cx - 7} ${cy} L${cx} ${cy - r + 8} L${cx + 7} ${cy} Z" fill="#ece9f5"/>
-    </g>
-    <circle cx="${cx}" cy="${cy}" r="12" fill="#ece9f5"/><circle cx="${cx}" cy="${cy}" r="5" fill="#06050a"/>
-    ${size === 'mini' ? '' : `<text x="${cx}" y="${cy + 56}" text-anchor="middle" font-size="40" font-weight="800" fill="#ece9f5">${v ?? '—'}</text>`}
+    <path d="M-5 0 L0 ${-RADIUS} L5 0 Z" fill="rgb(233, 233, 233)" transform="rotate(${(v / 100 - 0.5) * 180})"/>
+    <circle r="13" fill="rgb(233, 233, 233)"/><circle r="5" fill="rgb(8, 13, 21)"/>
+    <text y="${BAND + 34}" text-anchor="middle" font-size="55" font-weight="610" fill="rgb(233, 233, 233)">${v}</text>
   </svg>`;
 }
 
@@ -184,51 +177,51 @@ function render() {
     z = fngZone(now.value);
   const yday = rows[1],
     week = rows[7],
-    month = rows.slice(0, 30);
+    recent = rows.slice(0, DAYS);
   const avg = (a) => a.reduce((t, x) => t + x.value, 0) / a.length;
-  const a7 = avg(rows.slice(0, 7)),
-    a30 = avg(month);
-  const ext = month.filter((x) => x.value <= 24).length,
-    exg = month.filter((x) => x.value >= 76).length;
+  const average8 = avg(rows.slice(0, 8)),
+    averageAll = avg(recent);
+  const ext = recent.filter((x) => x.value <= 24).length,
+    exg = recent.filter((x) => x.value >= 76).length;
   const nextH = now.next != null ? Math.max(0, (now.next * 1000 - (Date.now() - data.fetched)) / 36e5) : null;
   const delta = (o) => (o ? `${now.value - o.value >= 0 ? '+' : '−'}${Math.abs(now.value - o.value)}` : '—');
   const label = fngLabel(now.label);
   const dayLong = new Date(now.ts).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   const nextTxt = nextH != null ? (nextH < 1 ? Math.round(nextH * 60) + ' min' : fmtNum(nextH, 0) + ' h') : null;
-  const lo = Math.min(...month.map((x) => x.value)),
-    hi = Math.max(...month.map((x) => x.value));
+  const lo = Math.min(...recent.map((x) => x.value)),
+    hi = Math.max(...recent.map((x) => x.value));
 
   el.innerHTML = `
     <div class="gauge-wrap">
       <div>${gaugeSvg(now.value)}
-        <p style="text-align:center;margin:0"><b style="font-size:20px;color:${z.color}">${esc(label)}</b></p>
-        <p class="sub" style="text-align:center">${tr(`Value for ${dayLong}`, `Valeur du ${dayLong}`)}${nextTxt ? tr(` · next update in about ${nextTxt}`, ` · prochaine mise à jour dans environ ${nextTxt}`) : ''}</p>
+        <p class="mood"><b style="color:${z.color}">${esc(label)}</b></p>
+        <p class="mood sub">${tr(`Value for ${dayLong}`, `Valeur du ${dayLong}`)}${nextTxt ? tr(` · next update in about ${nextTxt}`, ` · prochaine mise à jour dans environ ${nextTxt}`) : ''}</p>
       </div>
       <div>
         <h2>${tr(`Today the crowd feels: ${esc(label.toLowerCase())}`, `Aujourd’hui, la foule ressent : ${esc(label.toLowerCase())}`)}</h2>
         <p>${esc(z.short)}</p>
-        <div class="grid stats" style="margin:10px 0">
+        <div class="grid stats">
           <div class="stat plain"><span class="k">${tr('Yesterday', 'Hier')}</span><span class="v">${yday ? yday.value : '—'}</span><span class="w">${tr('change', 'variation')} ${delta(yday)}</span></div>
           <div class="stat plain"><span class="k">${tr('A week ago', 'Il y a une semaine')}</span><span class="v">${week ? week.value : '—'}</span><span class="w">${tr('change', 'variation')} ${delta(week)}</span></div>
-          <div class="stat plain"><span class="k">${tr('7-day average', 'Moyenne 7 jours')}</span><span class="v">${fmtNum(a7, 0)}</span></div>
-          <div class="stat plain"><span class="k">${tr('30-day average', 'Moyenne 30 jours')}</span><span class="v">${fmtNum(a30, 0)}</span></div>
+          <div class="stat plain"><span class="k">${tr('8-day average', 'Moyenne 8 jours')}</span><span class="v">${fmtNum(average8, 0)}</span></div>
+          <div class="stat plain"><span class="k">${tr(`${recent.length}-day average`, `Moyenne ${recent.length} jours`)}</span><span class="v">${fmtNum(averageAll, 0)}</span></div>
         </div>
-        <div class="info ${now.value <= 46 ? '' : now.value >= 55 ? 'warnbox' : ''}"><b>${tr('What to do with this (beginner note)', 'Qu’en faire ? (note pour débutants)')}</b><ul style="margin:6px 0 0;padding-left:18px">${z.todo
+        <div class="info ${now.value <= 46 ? '' : now.value >= 55 ? 'warnbox' : ''}"><b>${tr('What to do with this (beginner note)', 'Qu’en faire ? (note pour débutants)')}</b><ul>${z.todo
     .map((t) => `<li>${t}</li>`)
-    .join('')}</ul><p class="note" style="margin-bottom:0">${tr('This is general education, not advice. The index is one input among many.', 'Ceci est de l’information générale, pas un conseil. L’indice n’est qu’un élément parmi d’autres.')}</p></div>
+    .join('')}</ul><p class="note">${tr('This is general education, not advice. The index is one input among many.', 'Ceci est de l’information générale, pas un conseil. L’indice n’est qu’un élément parmi d’autres.')}</p></div>
       </div>
     </div>
     ${srcLine('fng', data.fetched, tr('daily values', 'valeurs quotidiennes'))}
-    <h2 style="margin-top:18px">${tr('The last 30 days', 'Les 30 derniers jours')}</h2>
+    <h2 class="sub-title">${tr(`The last ${recent.length} days`, `Les ${recent.length} derniers jours`)}</h2>
     <p class="sub">${
       ext ? tr(`${s(ext, 'day', 'jour')} of extreme fear`, `${s(ext, 'day', 'jour')} de peur extrême`) : tr('No extreme fear days', 'Aucun jour de peur extrême')
     }, ${exg ? tr(`${s(exg, 'day', 'jour')} of extreme greed`, `${s(exg, 'day', 'jour')} d’avidité extrême`) : tr('no extreme greed days', 'aucun jour d’avidité extrême')}${tr(
-    ` in the last 30. Lowest ${lo}, highest ${hi}.`,
-    ` sur les 30 derniers. Plus bas ${lo}, plus haut ${hi}.`
+    ` in the last ${recent.length}. Lowest ${lo}, highest ${hi}.`,
+    ` sur les ${recent.length} derniers. Plus bas ${lo}, plus haut ${hi}.`
   )}</p>
-    <div style="position:relative" id="fgHistWrap"><div id="fgHistSvg"></div><div class="tip" id="fgTip" hidden></div></div>
+    <div class="bars" id="fgHistWrap"><div id="fgHistSvg"></div><div class="tip" id="fgTip" hidden></div></div>
     <p class="note" id="fgRead" aria-live="polite">${tr('Hover, tap, or focus the chart and use the arrow keys to read each day.', 'Survolez ou touchez le graphique, ou sélectionnez-le et utilisez les flèches du clavier pour lire chaque jour.')}</p>
-    <details><summary class="linkbtn">${tr('Show the 30 days as a table', 'Afficher les 30 jours sous forme de tableau')}</summary><div class="tw" tabindex="0" role="region" aria-label="${tr('Fear and Greed last 30 days', 'Fear & Greed sur 30 jours')}"><table><thead><tr><th>${tr('Date', 'Date')}</th><th>${tr('Value', 'Valeur')}</th><th>${tr('Label', 'Libellé')}</th></tr></thead><tbody>${month
+    <details><summary class="linkbtn">${tr('Show these days as a table', 'Afficher ces jours sous forme de tableau')}</summary><div class="tw" tabindex="0" role="region" aria-label="${tr(`Fear and Greed last ${recent.length} days`, `Fear & Greed sur ${recent.length} jours`)}"><table><thead><tr><th>${tr('Date', 'Date')}</th><th>${tr('Value', 'Valeur')}</th><th>${tr('Label', 'Libellé')}</th></tr></thead><tbody>${recent
       .map((r) => `<tr><td>${fmtDate(r.ts)}</td><td>${r.value}</td><td>${esc(fngLabel(r.label))}</td></tr>`)
       .join('')}</tbody></table></div></details>
     ${explainText(
@@ -238,105 +231,43 @@ function render() {
       ),
       tr('How to read this chart', 'Comment lire ce graphique')
     )}`;
-  histRows = month.slice().reverse();
-  drawHist();
-  if (!ro) {
-    let w = 0;
-    ro = new ResizeObserver(() => {
-      const nw = $('#fgHistWrap')?.clientWidth || 0;
-      if (nw && Math.abs(nw - w) > 4) {
-        w = nw;
-        drawHist();
-      }
-    });
-  }
-  ro.disconnect();
-  ro.observe($('#fgHistWrap'));
+  history = recent.slice().reverse();
+  observer?.disconnect();
+  observer = onWidth($('#fgHistWrap'), drawHistory);
 }
 
-let histRows = [], ro = null;
-function drawHist() {
-  const wrap = $('#fgHistWrap');
-  if (!wrap || !histRows.length) return;
-  $('#fgHistSvg').innerHTML = histSvg(histRows, Math.max(280, wrap.clientWidth));
-  bindHist(histRows);
+let history = [], observer = null;
+const dayText = (r) => `${new Date(r.ts).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}${tr(':', ' :')} ${r.value} (${esc(fngLabel(r.label))})`;
+
+function drawHistory(width) {
+  $('#fgHistSvg').innerHTML = historySvg(history, width);
+  bindBars({
+    wrap: $('#fgHistWrap'),
+    svg: $('#fgHistSvg svg'),
+    tip: $('#fgTip'),
+    left: 34,
+    describe: (i) => dayText(history[i]),
+    announce: (text) => ($('#fgRead').textContent = text),
+  });
 }
 
-function histSvg(rows, W = 600) {
-  const H = 170,
-    pl = 28,
-    pr = 6,
-    pt = 8,
-    pb = 22;
-  const bw = (W - pl - pr) / rows.length;
-  const y = (v) => pt + (1 - v / 100) * (H - pt - pb);
-  let g = '';
-  for (const t of [0, 25, 50, 75, 100])
-    g += `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="${t === 50 ? '#5b5178' : '#1d1730'}" ${t === 50 ? 'stroke-dasharray="4 4"' : ''}/><text x="${pl - 6}" y="${
-      y(t) + 4
-    }" fill="#a99fc2" font-size="11" text-anchor="end">${t}</text>`;
+function historySvg(rows, width) {
+  const top = 13,
+    bottom = 144,
+    height = bottom + 34,
+    left = 34,
+    step = (width - left) / rows.length;
+  const y = (v) => bottom - (v / 100) * (bottom - top);
+  const text = (x, at, anchor, content) => `<text x="${x.toFixed(1)}" y="${at.toFixed(1)}" fill="rgb(144, 144, 144)" font-size="13" text-anchor="${anchor}">${content}</text>`;
+  const grid = [0, 50, 100]
+    .map((v) => `<line x1="${left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" stroke="rgb(34, 55, 89)" ${v === 50 ? 'stroke-dasharray="3 5"' : ''}/>${text(left - 8, y(v) + 5, 'end', v)}`)
+    .join('');
   const bars = rows
-    .map((r, i) => {
-      const z = fngZone(r.value);
-      const x = pl + i * bw + 1;
-      return `<rect class="bar" data-i="${i}" x="${x.toFixed(1)}" y="${y(r.value).toFixed(1)}" width="${Math.max(2, bw - 2).toFixed(1)}" height="${(y(0) - y(r.value)).toFixed(1)}" rx="3" fill="${z.color}"/>`;
-    })
+    .map((r, i) => `<rect class="bar" x="${(left + (i + 0.21) * step).toFixed(1)}" y="${y(r.value).toFixed(1)}" width="${(step * 0.55).toFixed(1)}" height="${(bottom - y(r.value)).toFixed(1)}" rx="2" fill="${fngZone(r.value).color}"/>`)
     .join('');
-  const lbl = [0, Math.floor(rows.length / 2), rows.length - 1]
-    .map(
-      (i) =>
-        `<text x="${(pl + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" fill="#a99fc2" font-size="11" text-anchor="${i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}">${new Date(rows[i].ts).toLocaleDateString(LOCALE, {
-          day: 'numeric',
-          month: 'short',
-        })}</text>`
-    )
-    .join('');
-  return `<svg class="fng-hist" id="fgHist" viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${tr(
+  const day = (r) => new Date(r.ts).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+  return `<svg viewBox="0 0 ${width} ${height}" tabindex="0" role="img" aria-label="${tr(
     `Bar chart of the Fear and Greed Index over the last ${rows.length} days. Use left and right arrow keys to read each day.`,
     `Graphique en barres de l’indice Fear & Greed sur les ${rows.length} derniers jours. Utilisez les flèches gauche et droite pour lire chaque jour.`
-  )}">${g}${bars}${lbl}</svg>`;
-}
-
-function bindHist(rows) {
-  const svg = $('#fgHist'),
-    tip = $('#fgTip'),
-    read = $('#fgRead'),
-    wrap = $('#fgHistWrap');
-  const show = (i, fromKey) => {
-    sel = i;
-    svg.querySelectorAll('rect.bar').forEach((b) => b.classList.toggle('sel', +b.dataset.i === i));
-    const r = rows[i];
-    const txt = `${new Date(r.ts).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}${tr(':', ' :')} ${r.value} (${fngLabel(r.label)})`;
-    const b = svg.querySelector(`rect[data-i="${i}"]`).getBoundingClientRect(),
-      wb = wrap.getBoundingClientRect();
-    tip.textContent = txt;
-    tip.hidden = false;
-    const left = Math.min(Math.max(b.left - wb.left + b.width / 2 - tip.offsetWidth / 2, 0), wb.width - tip.offsetWidth);
-    tip.style.left = left + 'px';
-    tip.style.top = Math.max(0, b.top - wb.top - 34) + 'px';
-    if (fromKey) read.textContent = txt;
-  };
-  const W = svg.viewBox.baseVal.width;
-  const idxAt = (clientX) => {
-    const rb = svg.getBoundingClientRect();
-    const x = ((clientX - rb.left) / rb.width) * W;
-    return Math.max(0, Math.min(rows.length - 1, Math.floor(((x - 28) / (W - 34)) * rows.length)));
-  };
-  svg.addEventListener('pointermove', (e) => show(idxAt(e.clientX)));
-  svg.addEventListener('pointerdown', (e) => show(idxAt(e.clientX), true));
-  svg.addEventListener('pointerleave', () => {
-    if (document.activeElement !== svg) tip.hidden = true;
-  });
-  svg.addEventListener('blur', () => (tip.hidden = true));
-  svg.addEventListener('focus', () => show(sel >= 0 ? sel : rows.length - 1, true));
-  svg.addEventListener('keydown', (e) => {
-    let i = sel < 0 ? rows.length - 1 : sel;
-    if (e.key === 'ArrowLeft') i--;
-    else if (e.key === 'ArrowRight') i++;
-    else if (e.key === 'Home') i = 0;
-    else if (e.key === 'End') i = rows.length - 1;
-    else return;
-    e.preventDefault();
-    show(Math.max(0, Math.min(rows.length - 1, i)), true);
-  });
+  )}">${grid}${bars}${text(left, height - 5, 'start', day(rows[0]))}${text(width, height - 5, 'end', day(rows[rows.length - 1]))}</svg>`;
 }

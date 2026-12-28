@@ -6,16 +6,19 @@ import { tr, LOCALE } from './i18n.js';
 export { LWC };
 
 export const COLORS = {
-  up: '#34d399',
-  down: '#f87171',
-  ema20: '#9887ef',
-  ema50: '#e76624',
-  ema200: '#00a888',
-  bb: '#8f88a8',
-  text: '#a99fc2',
-  grid: '#14101f',
-  border: '#271f3b',
-  bg: '#06050a',
+  up: 'rgb(55, 233, 144)',
+  down: 'rgb(233, 89, 89)',
+  upSoft: 'rgba(55, 233, 144, 0.34)',
+  downSoft: 'rgba(233, 89, 89, 0.34)',
+  ema20: 'rgb(89, 144, 233)',
+  ema50: 'rgb(233, 89, 34)',
+  ema200: 'rgb(0, 144, 144)',
+  bb: 'rgb(144, 144, 144)',
+  text: 'rgb(144, 144, 144)',
+  strong: 'rgb(233, 233, 233)',
+  grid: 'rgb(13, 21, 34)',
+  border: 'rgb(34, 55, 89)',
+  bg: 'rgb(8, 13, 21)',
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -58,17 +61,17 @@ export function makeChart(el, extra = {}) {
       background: { type: LWC.ColorType.Solid, color: COLORS.bg },
       textColor: COLORS.text,
       fontFamily: 'Syne, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
-      fontSize: 11,
+      fontSize: 13,
       attributionLogo: true,
-      panes: { separatorColor: COLORS.border, separatorHoverColor: '#3b2f5c', enableResize: true },
+      panes: { separatorColor: COLORS.border, separatorHoverColor: COLORS.text, enableResize: true },
     },
     grid: { vertLines: { color: COLORS.grid }, horzLines: { color: COLORS.grid } },
     rightPriceScale: { borderColor: COLORS.border },
-    timeScale: { borderColor: COLORS.border, timeVisible: true, secondsVisible: false, tickMarkFormatter: tickMark, rightOffset: 4 },
+    timeScale: { borderColor: COLORS.border, timeVisible: true, secondsVisible: false, tickMarkFormatter: tickMark, rightOffset: 5 },
     crosshair: {
       mode: LWC.CrosshairMode.Normal,
-      vertLine: { color: '#6d5aa8', labelBackgroundColor: '#3b2f5c' },
-      horzLine: { color: '#6d5aa8', labelBackgroundColor: '#3b2f5c' },
+      vertLine: { color: COLORS.text, labelBackgroundColor: COLORS.border },
+      horzLine: { color: COLORS.text, labelBackgroundColor: COLORS.border },
     },
     localization: { timeFormatter: crossTime, locale: LOCALE },
     handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
@@ -100,7 +103,7 @@ export function candleData(k) {
 }
 
 export function volumeData(k) {
-  return k.map((x) => ({ time: toSec(x.t), value: x.v, color: x.c >= x.o ? 'rgba(52,211,153,.35)' : 'rgba(248,113,113,.35)' }));
+  return k.map((x) => ({ time: toSec(x.t), value: x.v, color: x.c >= x.o ? COLORS.upSoft : COLORS.downSoft }));
 }
 
 export function candleStory(k, tf, ctx = {}) {
