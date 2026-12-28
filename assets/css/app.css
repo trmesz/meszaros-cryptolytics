@@ -219,7 +219,7 @@ main { max-width: 1597px; margin: 0 auto; padding: 34px var(--gap); outline: non
 @media (hover: hover) {
   [data-hint]::after {
     content: attr(data-hint); position: absolute; top: calc(100% + 5px); right: 0; z-index: 21; pointer-events: none;
-    padding: 5px 13px; border-radius: 8px; background: var(--b2); color: var(--t); font-weight: var(--regular); font-size: 13px; line-height: 21px; white-space: nowrap;
+    padding: 8px 13px; border-radius: 8px; background: var(--t); color: var(--bg); box-shadow: 0 8px 21px rgb(0 0 0 / 0.55); font-weight: var(--strong); font-size: 13px; line-height: 21px; white-space: nowrap;
     opacity: 0; transition: opacity 144ms var(--ease);
   }
   [data-hint]:is(:hover, :focus-visible)::after { opacity: 1; }

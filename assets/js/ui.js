@@ -16,7 +16,6 @@ export function setBeginner(on) {
   document.body.classList.toggle('pro', !on);
   const b = $('#modeBtn');
   b.setAttribute('aria-pressed', String(on));
-  $('#modeLbl').textContent = on ? tr('Beginner mode', 'Mode débutant') : tr('Beginner?', 'Débutant ?');
   $$('details.explain').forEach((d) => (d.open = on));
   document.dispatchEvent(new CustomEvent('modechange', { detail: { beginner: on } }));
 }
